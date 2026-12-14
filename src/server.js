@@ -936,21 +936,9 @@ function drawOfficialKop(doc, settings, startX, pageWidth, kopY = 28) {
 }
 
 function drawDualSignatureBlock(doc, settings, startX, pageWidth, signY) {
-  const colW = 220;
-  const leftX = startX + 6;
+  const colW = 230;
   const rightX = startX + pageWidth - colW - 6;
   const todayStr = formatTanggalLengkapID(new Date().toISOString().slice(0, 10));
-
-  // Kiri: Admin / Penanggung Jawab Administrasi
-  doc.font('Helvetica').fontSize(8.8).fillColor('#111827')
-    .text('Mengetahui,', leftX, signY, { width: colW, align: 'center', lineBreak: false })
-    .text(`${settings.admin_jabatan || 'Admin Layanan SKHPN'},`, leftX, signY + 13, { width: colW, align: 'center', lineBreak: false });
-  doc.font('Helvetica-Bold').fontSize(9).fillColor('#0B2545')
-    .text(settings.admin_nama || 'Admin Klinik Pratama BNNK Ciamis', leftX, signY + 60, { width: colW, align: 'center', underline: true, lineBreak: false });
-  if (settings.admin_sip) {
-    doc.font('Helvetica').fontSize(7.8).fillColor('#475569')
-      .text(settings.admin_sip, leftX, signY + 74, { width: colW, align: 'center', lineBreak: false });
-  }
 
   // Kanan: Dokter Pemeriksa
   doc.font('Helvetica').fontSize(8.8).fillColor('#111827')

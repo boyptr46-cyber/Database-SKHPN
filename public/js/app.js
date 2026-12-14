@@ -1169,38 +1169,28 @@ function resetMasterForm() {
 
 async function loadMaster() {
   const rows = await api('/api/master-penandatangan');
-  state.masterList = rows || [];
+  state.masterList = (rows || []).filter((r) => r.peran !== 'Admin');
   await loadSettings();
 
-  const activeDokter = state.masterList.find((r) => r.peran === 'Dokter' && r.aktif);
-  const activeAdmin = state.masterList.find((r) => r.peran === 'Admin' && r.aktif);
-
+  const activeDokter = state.masterList.find((r) => r.aktif);
   document.getElementById('master-active-dokter-nama').textContent = activeDokter?.nama || state.settings.dokter_nama || '-';
   document.getElementById('master-active-dokter-jabatan').textContent = activeDokter?.jabatan || state.settings.dokter_jabatan || 'Dokter Pemeriksa';
   document.getElementById('master-active-dokter-sipp').textContent = activeDokter?.no_sipp || state.settings.dokter_sip || '(Belum diisi)';
 
-  document.getElementById('master-active-admin-nama').textContent = activeAdmin?.nama || state.settings.admin_nama || '-';
-  document.getElementById('master-active-admin-jabatan').textContent = activeAdmin?.jabatan || state.settings.admin_jabatan || 'Admin Layanan SKHPN';
-  document.getElementById('master-active-admin-sipp').textContent = activeAdmin?.no_sipp || state.settings.admin_sip || '(Opsional / belum diisi)';
-
   const tbody = document.getElementById('master-table-body');
   if (!state.masterList.length) {
-    tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding:24px; color:var(--text-muted);">Belum ada data master penandatangan.</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; padding:24px; color:var(--text-muted);">Belum ada data master dokter penandatangan.</td></tr>';
     return;
   }
 
   tbody.innerHTML = state.masterList.map((r) => {
-    const peranBadge = r.peran === 'Admin'
-      ? '<span class="badge badge-warn">Admin (Kiri)</span>'
-      : '<span class="badge badge-info">Dokter (Kanan)</span>';
     const statusBadge = r.aktif
       ? '<span class="badge badge-ok">Aktif</span>'
       : '<span class="badge" style="background:var(--bg-subtle); color:var(--text-muted);">Cadangan</span>';
     return `
       <tr>
-        <td>${peranBadge}</td>
         <td class="cell-main">${esc(r.nama)}</td>
-        <td>${esc(r.jabatan || '-')}</td>
+        <td>${esc(r.jabatan || 'Dokter Pemeriksa')}</td>
         <td class="mono" style="font-size:12px;">${esc(r.no_sipp || '-')}</td>
         <td>${statusBadge}</td>
         <td>

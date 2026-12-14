@@ -536,7 +536,7 @@
           <div class="card">
             <div class="card-header">
               <h2 class="card-title">Tabel Daftar Layanan SKHPN</h2>
-              <span style="font-size:12px; color:var(--text-muted);">Kolom Tanda Tangan + TTD Admin &amp; Dokter otomatis di Export PDF A4 / F4</span>
+              <span style="font-size:12px; color:var(--text-muted);">Kolom Tanda Tangan + TTD Dokter Pemeriksa otomatis di Export PDF A4 / F4</span>
             </div>
             <div class="table-wrap">
               <table>
@@ -564,45 +564,31 @@
           </div>
         </section>
 
-        <!-- VIEW: DATA MASTER PENANDATANGAN (DOKTER & ADMIN) -->
+        <!-- VIEW: DATA MASTER PENANDATANGAN (DOKTER PEMERIKSA) -->
         <section class="view-panel" id="view-master">
-          <div class="kpi-grid" style="grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); margin-bottom:18px;">
-            <div class="card" style="padding:18px 20px;">
-              <div style="font-size:11px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; color:var(--text-muted); margin-bottom:6px;">Dokter Pemeriksa Aktif (TTD Kanan)</div>
-              <div style="font-size:17px; font-weight:700; color:var(--text-primary);" id="master-active-dokter-nama">-</div>
-              <div style="font-size:13px; color:var(--text-secondary); margin-top:2px;" id="master-active-dokter-jabatan">-</div>
-              <div style="font-size:12px; color:var(--text-muted); margin-top:4px;" class="mono" id="master-active-dokter-sipp">-</div>
-            </div>
-            <div class="card" style="padding:18px 20px;">
-              <div style="font-size:11px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; color:var(--text-muted); margin-bottom:6px;">Admin Penandatangan Aktif (TTD Kiri)</div>
-              <div style="font-size:17px; font-weight:700; color:var(--text-primary);" id="master-active-admin-nama">-</div>
-              <div style="font-size:13px; color:var(--text-secondary); margin-top:2px;" id="master-active-admin-jabatan">-</div>
-              <div style="font-size:12px; color:var(--text-muted); margin-top:4px;" class="mono" id="master-active-admin-sipp">-</div>
-            </div>
+          <div class="card" style="padding:18px 20px; margin-bottom:18px;">
+            <div style="font-size:11px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; color:var(--text-muted); margin-bottom:6px;">Dokter Pemeriksa Aktif (Tanda Tangan di Semua PDF &amp; Surat)</div>
+            <div style="font-size:18px; font-weight:700; color:var(--text-primary);" id="master-active-dokter-nama">-</div>
+            <div style="font-size:13px; color:var(--text-secondary); margin-top:2px;" id="master-active-dokter-jabatan">-</div>
+            <div style="font-size:12px; color:var(--text-muted); margin-top:4px;" class="mono" id="master-active-dokter-sipp">-</div>
           </div>
 
           <div class="card" style="margin-bottom:18px;">
             <div class="card-header">
-              <h2 class="card-title" id="master-form-title">Tambah / Edit Data Master Penandatangan</h2>
-              <span style="font-size:12px; color:var(--text-muted);">Perubahan penandatangan aktif otomatis berlaku di semua PDF &amp; Surat</span>
+              <h2 class="card-title" id="master-form-title">Tambah / Edit Data Master Dokter Penandatangan</h2>
+              <span style="font-size:12px; color:var(--text-muted);">Perubahan dokter aktif otomatis berlaku di semua PDF &amp; Surat</span>
             </div>
             <div style="padding:16px 20px;">
-              <form id="form-master" style="display:grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap:12px; align-items:end;">
+              <form id="form-master" style="display:grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap:12px; align-items:end;">
                 <input type="hidden" name="id" id="master-edit-id" />
+                <input type="hidden" name="peran" id="master-input-peran" value="Dokter" />
                 <div class="form-group" style="margin:0;">
-                  <label class="form-label">Peran Tanda Tangan</label>
-                  <select class="select" name="peran" id="master-input-peran" required>
-                    <option value="Dokter">Dokter (TTD Kanan)</option>
-                    <option value="Admin">Admin (TTD Kiri)</option>
-                  </select>
-                </div>
-                <div class="form-group" style="margin:0;">
-                  <label class="form-label">Nama Lengkap &amp; Gelar</label>
-                  <input type="text" class="input" name="nama" id="master-input-nama" placeholder="dr. Nama Dokter / Nama Admin" required />
+                  <label class="form-label">Nama Lengkap &amp; Gelar Dokter</label>
+                  <input type="text" class="input" name="nama" id="master-input-nama" placeholder="dr. Nama Dokter" required />
                 </div>
                 <div class="form-group" style="margin:0;">
                   <label class="form-label">Jabatan di Atas TTD</label>
-                  <input type="text" class="input" name="jabatan" id="master-input-jabatan" placeholder="Dokter Pemeriksa / Admin Layanan SKHPN" />
+                  <input type="text" class="input" name="jabatan" id="master-input-jabatan" placeholder="Dokter Pemeriksa" />
                 </div>
                 <div class="form-group" style="margin:0;">
                   <label class="form-label">No. SIP / SIPP / NIP (di bawah nama)</label>
@@ -622,13 +608,12 @@
 
           <div class="card">
             <div class="card-header">
-              <h2 class="card-title">Daftar Master Dokter &amp; Admin Penandatangan</h2>
+              <h2 class="card-title">Daftar Master Dokter Penandatangan</h2>
             </div>
             <div class="table-wrap">
               <table>
                 <thead>
                   <tr>
-                    <th style="width:110px;">Peran</th>
                     <th>Nama Lengkap</th>
                     <th>Jabatan</th>
                     <th>No. SIP / SIPP / NIP</th>

@@ -202,9 +202,6 @@ const defaultSettings = {
   dokter_nama: 'dr. Irfan Aktori Abdillah',
   dokter_sip: 'SIP. 500.16.7.4/120.2/dr/DPMPTSP.03/CMS/III/2024',
   dokter_nip: 'NIP. 199112122024211002',
-  admin_jabatan: 'Admin Layanan SKHPN',
-  admin_nama: 'Admin Klinik Pratama BNNK Ciamis',
-  admin_sip: '',
   target_tahunan: '150',
   kode_skhpn: '3200-3207',
   arsip_dir: '',
@@ -215,13 +212,18 @@ for (const [k, v] of Object.entries(defaultSettings)) {
   insertSetting.run(k, v);
 }
 
-// Seed master_penandatangan once if empty
+// Hapus data Admin penandatangan lama jika ada
+db.exec(`
+  DELETE FROM master_penandatangan WHERE LOWER(COALESCE(peran, '')) = 'admin';
+  DELETE FROM settings WHERE key IN ('admin_nama', 'admin_jabatan', 'admin_sip');
+`);
+
+// Seed master_penandatangan (Dokter) once if empty
 const masterCount = db.prepare('SELECT COUNT(*) AS c FROM master_penandatangan').get().c;
 if (masterCount === 0) {
   const getSet = (k, fb) => (db.prepare('SELECT value FROM settings WHERE key = ?').get(k)?.value ?? fb);
-  const insMaster = db.prepare('INSERT INTO master_penandatangan (peran, nama, jabatan, no_sipp, aktif) VALUES (?, ?, ?, ?, ?)');
-  insMaster.run('Dokter', getSet('dokter_nama', defaultSettings.dokter_nama), getSet('dokter_jabatan', 'Dokter Pemeriksa'), getSet('dokter_sip', defaultSettings.dokter_sip), 1);
-  insMaster.run('Admin', getSet('admin_nama', defaultSettings.admin_nama), getSet('admin_jabatan', 'Admin Layanan SKHPN'), getSet('admin_sip', ''), 1);
+  db.prepare('INSERT INTO master_penandatangan (peran, nama, jabatan, no_sipp, aktif) VALUES (?, ?, ?, ?, ?)')
+    .run('Dokter', getSet('dokter_nama', defaultSettings.dokter_nama), getSet('dokter_jabatan', 'Dokter Pemeriksa'), getSet('dokter_sip', defaultSettings.dokter_sip), 1);
 }
 
 module.exports = db;
