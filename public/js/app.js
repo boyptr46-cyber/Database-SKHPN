@@ -146,36 +146,67 @@ document.querySelectorAll('.modal-backdrop').forEach((bd) => {
 });
 
 // ================= DASHBOARD =================
+let activeDashJenis = '';
+
+document.querySelectorAll('[data-dash-jenis]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('[data-dash-jenis]').forEach((b) => b.classList.remove('active'));
+    btn.classList.add('active');
+    activeDashJenis = btn.dataset.dashJenis;
+    loadDashboard();
+  });
+});
+
 async function loadDashboard() {
   try {
-    const data = await api('/api/stats');
+    const qs = activeDashJenis ? `?jenis=${encodeURIComponent(activeDashJenis)}` : '';
+    const data = await api(`/api/stats${qs}`);
     const k = data.kpi;
+    const isFiltered = Boolean(activeDashJenis);
+
+    document.getElementById('kpi-skhpn-label').textContent = isFiltered ? `Pemohon SKHPN (${activeDashJenis})` : 'Total Pemohon SKHPN';
     document.getElementById('kpi-skhpn').textContent = k.totalSkhpn;
     document.getElementById('kpi-progress').style.width = `${Math.min(100, k.capaianPersen)}%`;
     document.getElementById('kpi-target-meta').textContent = `Target: ${k.target} • Capaian ${k.capaianPersen}%`;
 
+    document.getElementById('kpi-stok-label').textContent = isFiltered ? `Stok Alat Urine (${activeDashJenis})` : 'Sisa Stok Alat Urine';
     document.getElementById('kpi-stok').textContent = k.sisaAlat;
-    document.getElementById('kpi-stok-meta').textContent = `Regular: ${k.sisaAlatRegular ?? k.sisaAlat} • 0 Rupiah: ${k.sisaAlat0Rupiah ?? 0}`;
+    document.getElementById('kpi-stok-meta').textContent = isFiltered
+      ? `Masuk: ${k.totalTambahAlat} • Terpakai: ${k.totalPakaiAlat}`
+      : `Regular: ${k.sisaAlatRegular ?? k.sisaAlat} • 0 Rupiah: ${k.sisaAlat0Rupiah ?? 0}`;
+
+    document.getElementById('dash-chart-title').textContent = isFiltered
+      ? `Tren Pemohon SKHPN ${activeDashJenis} per Bulan`
+      : 'Tren Pemohon SKHPN per Bulan';
+    const expParams = new URLSearchParams({ periode: 'tahunan' });
+    if (activeDashJenis) expParams.set('jenis', activeDashJenis);
+    document.getElementById('dash-export-excel').href = `/api/export/skhpn?${expParams.toString()}`;
+    document.getElementById('dash-export-pdf').href = `/api/export/skhpn/pdf?${expParams.toString()}`;
 
     document.getElementById('kpi-sehat').textContent = k.totalSehat;
     document.getElementById('kpi-bw-meta').textContent = `Surat Buta Warna: ${k.totalButaWarna || 0}`;
     document.getElementById('kpi-sakit').textContent = k.totalSakit;
     document.getElementById('kpi-lab-meta').textContent = `Pemeriksaan Lab: ${k.totalLab} data`;
 
-    // Sidebar & Tab badges
-    document.getElementById('badge-skhpn').textContent = k.totalSkhpn;
+    // Sidebar & Tab badges (always reflect totals)
+    const totalAll = k.totalSkhpnAll ?? k.totalSkhpn;
+    const totalAlatAll = k.sisaAlatTotal ?? k.sisaAlat;
+    document.getElementById('badge-skhpn').textContent = totalAll;
     document.getElementById('badge-sehat').textContent = k.totalSehat;
     document.getElementById('badge-bw').textContent = k.totalButaWarna || 0;
     document.getElementById('badge-sakit').textContent = k.totalSakit;
-    document.getElementById('badge-alat').textContent = k.sisaAlat;
+    document.getElementById('badge-alat').textContent = totalAlatAll;
     document.getElementById('badge-lab').textContent = k.totalLab;
 
     const setTxt = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
-    setTxt('tab-skhpn-all', k.totalSkhpn);
-    setTxt('tab-skhpn-regular', k.totalRegular ?? k.totalSkhpn);
+    setTxt('tab-dash-all', totalAll);
+    setTxt('tab-dash-regular', k.totalRegular ?? 0);
+    setTxt('tab-dash-0rp', k.total0Rupiah ?? 0);
+    setTxt('tab-skhpn-all', totalAll);
+    setTxt('tab-skhpn-regular', k.totalRegular ?? 0);
     setTxt('tab-skhpn-0rp', k.total0Rupiah ?? 0);
-    setTxt('tab-alat-all', k.sisaAlat);
-    setTxt('tab-alat-regular', k.sisaAlatRegular ?? k.sisaAlat);
+    setTxt('tab-alat-all', totalAlatAll);
+    setTxt('tab-alat-regular', k.sisaAlatRegular ?? 0);
     setTxt('tab-alat-0rp', k.sisaAlat0Rupiah ?? 0);
 
     // Monthly bar chart

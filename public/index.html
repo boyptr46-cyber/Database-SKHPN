@@ -114,10 +114,22 @@
       <main class="page-body">
         <!-- VIEW: DASHBOARD -->
         <section class="view-panel active" id="view-dashboard">
+          <div class="segment-tabs" id="dashboard-jenis-tabs" role="tablist" aria-label="Filter Statistik Dashboard">
+            <button class="segment-tab active" data-dash-jenis="">
+              Semua (Gabungan) <span class="tab-count" id="tab-dash-all">0</span>
+            </button>
+            <button class="segment-tab" data-dash-jenis="Regular">
+              Statistik Regular <span class="tab-count" id="tab-dash-regular">0</span>
+            </button>
+            <button class="segment-tab" data-dash-jenis="0 Rupiah">
+              Statistik 0 Rupiah <span class="tab-count" id="tab-dash-0rp">0</span>
+            </button>
+          </div>
+
           <div class="kpi-grid">
             <div class="kpi-card">
               <div class="kpi-top">
-                <span class="kpi-label">Total Pemohon SKHPN</span>
+                <span class="kpi-label" id="kpi-skhpn-label">Total Pemohon SKHPN</span>
                 <span class="kpi-icon">
                   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
                 </span>
@@ -129,13 +141,13 @@
 
             <div class="kpi-card">
               <div class="kpi-top">
-                <span class="kpi-label">Sisa Stok Alat Urine</span>
+                <span class="kpi-label" id="kpi-stok-label">Sisa Stok Alat Urine</span>
                 <span class="kpi-icon" style="color:var(--brand-accent);">
                   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 2v7.31"/><path d="M14 9.3V1.99"/><path d="M8.5 2h7"/><path d="M14 9.3a6.5 6.5 0 1 1-4 0"/></svg>
                 </span>
               </div>
               <div class="kpi-value" id="kpi-stok">0</div>
-              <div class="kpi-meta" id="kpi-stok-meta">Masuk: 0 • Terpakai: 0</div>
+              <div class="kpi-meta" id="kpi-stok-meta">Regular: 0 • 0 Rupiah: 0</div>
             </div>
 
             <div class="kpi-card">
@@ -164,10 +176,10 @@
           <div class="dashboard-grid">
             <div class="card">
               <div class="card-header">
-                <h2 class="card-title">Tren Pemohon SKHPN per Bulan</h2>
+                <h2 class="card-title" id="dash-chart-title">Tren Pemohon SKHPN per Bulan</h2>
                 <div style="display:flex; gap:6px;">
-                  <a class="btn btn-outline btn-sm" href="/api/export/skhpn?periode=tahunan">Excel</a>
-                  <a class="btn btn-primary btn-sm" href="/api/export/skhpn/pdf?periode=tahunan">PDF</a>
+                  <a class="btn btn-outline btn-sm" id="dash-export-excel" href="/api/export/skhpn?periode=tahunan">Excel</a>
+                  <a class="btn btn-primary btn-sm" id="dash-export-pdf" href="/api/export/skhpn/pdf?periode=tahunan">PDF</a>
                 </div>
               </div>
               <div class="card-body">

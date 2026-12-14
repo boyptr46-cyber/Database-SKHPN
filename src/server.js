@@ -89,21 +89,34 @@ app.put('/api/settings', (req, res) => {
 app.get('/api/stats', (req, res) => {
   const settings = getSettingsMap();
   const target = parseInt(settings.target_tahunan, 10) || 150;
+  const jenis = String(req.query.jenis || '').trim();
+  const hasJenis = jenis.toLowerCase() === 'regular' || jenis.toLowerCase() === '0 rupiah';
 
-  const totalSkhpn = db.prepare('SELECT COUNT(*) as c FROM skhpn').get().c;
+  const totalSkhpnAll = db.prepare('SELECT COUNT(*) as c FROM skhpn').get().c;
+  const totalRegular = db.prepare("SELECT COUNT(*) as c FROM skhpn WHERE LOWER(COALESCE(jenis_pemohon,'Regular')) = 'regular'").get().c;
+  const total0Rupiah = db.prepare("SELECT COUNT(*) as c FROM skhpn WHERE LOWER(COALESCE(jenis_pemohon,'')) = '0 rupiah'").get().c;
+  const totalSkhpn = hasJenis ? (jenis.toLowerCase() === '0 rupiah' ? total0Rupiah : totalRegular) : totalSkhpnAll;
+
   const totalSehat = db.prepare('SELECT COUNT(*) as c FROM surat_sehat').get().c;
   const totalButaWarna = db.prepare('SELECT COUNT(*) as c FROM surat_buta_warna').get().c;
   const totalSakit = db.prepare('SELECT COUNT(*) as c FROM surat_sakit').get().c;
   const totalLab = db.prepare('SELECT COUNT(*) as c FROM pemeriksaan_lab').get().c;
 
-  const stokRow = db.prepare('SELECT COALESCE(SUM(penambahan), 0) as tambah, COALESCE(SUM(pemakaian), 0) as pakai FROM rekap_alat').get();
-  const sisaAlat = (stokRow.tambah || 0) - (stokRow.pakai || 0);
-  const stokReg = db.prepare("SELECT COALESCE(SUM(penambahan - pemakaian), 0) as s FROM rekap_alat WHERE LOWER(COALESCE(jenis_alat,'Regular')) = 'regular'").get().s;
-  const stok0Rp = db.prepare("SELECT COALESCE(SUM(penambahan - pemakaian), 0) as s FROM rekap_alat WHERE LOWER(COALESCE(jenis_alat,'')) = '0 rupiah'").get().s;
-  const totalRegular = db.prepare("SELECT COUNT(*) as c FROM skhpn WHERE LOWER(COALESCE(jenis_pemohon,'Regular')) = 'regular'").get().c;
-  const total0Rupiah = db.prepare("SELECT COUNT(*) as c FROM skhpn WHERE LOWER(COALESCE(jenis_pemohon,'')) = '0 rupiah'").get().c;
+  const stokAll = db.prepare('SELECT COALESCE(SUM(penambahan), 0) as tambah, COALESCE(SUM(pemakaian), 0) as pakai FROM rekap_alat').get();
+  const stokRegRow = db.prepare("SELECT COALESCE(SUM(penambahan), 0) as tambah, COALESCE(SUM(pemakaian), 0) as pakai FROM rekap_alat WHERE LOWER(COALESCE(jenis_alat,'Regular')) = 'regular'").get();
+  const stok0RpRow = db.prepare("SELECT COALESCE(SUM(penambahan), 0) as tambah, COALESCE(SUM(pemakaian), 0) as pakai FROM rekap_alat WHERE LOWER(COALESCE(jenis_alat,'')) = '0 rupiah'").get();
 
-  const byBulanRaw = db.prepare('SELECT bulan, COUNT(*) as count FROM skhpn GROUP BY bulan').all();
+  const sisaAlatTotal = (stokAll.tambah || 0) - (stokAll.pakai || 0);
+  const sisaAlatRegular = (stokRegRow.tambah || 0) - (stokRegRow.pakai || 0);
+  const sisaAlat0Rupiah = (stok0RpRow.tambah || 0) - (stok0RpRow.pakai || 0);
+
+  const activeStokRow = hasJenis ? (jenis.toLowerCase() === '0 rupiah' ? stok0RpRow : stokRegRow) : stokAll;
+  const sisaAlat = (activeStokRow.tambah || 0) - (activeStokRow.pakai || 0);
+
+  const whereJenis = hasJenis ? "WHERE LOWER(COALESCE(jenis_pemohon,'Regular')) = LOWER(?)" : '';
+  const jenisParams = hasJenis ? [jenis] : [];
+
+  const byBulanRaw = db.prepare(`SELECT bulan, COUNT(*) as count FROM skhpn ${whereJenis} GROUP BY bulan`).all(...jenisParams);
   const bulanMap = {};
   for (const r of byBulanRaw) {
     if (r.bulan) bulanMap[r.bulan.toLowerCase()] = (bulanMap[r.bulan.toLowerCase()] || 0) + r.count;
@@ -112,8 +125,8 @@ app.get('/api/stats', (req, res) => {
 
   const byKategoriRaw = db.prepare(`
     SELECT COALESCE(NULLIF(TRIM(kategori_pekerjaan), ''), 'Lain - Lain') as label, COUNT(*) as count
-    FROM skhpn GROUP BY label
-  `).all();
+    FROM skhpn ${whereJenis} GROUP BY label
+  `).all(...jenisParams);
   const KATEGORI_LIST = [
     'Pekerjaan',
     'Pendidikan',
@@ -132,33 +145,36 @@ app.get('/api/stats', (req, res) => {
 
   const byGender = db.prepare(`
     SELECT COALESCE(NULLIF(TRIM(jenis_kelamin), ''), 'Lainnya') as label, COUNT(*) as count
-    FROM skhpn GROUP BY label ORDER BY count DESC
-  `).all();
+    FROM skhpn ${whereJenis} GROUP BY label ORDER BY count DESC
+  `).all(...jenisParams);
 
   const byHasil = db.prepare(`
     SELECT COALESCE(NULLIF(TRIM(terindikasi), ''), 'Tidak Terindikasi') as label, COUNT(*) as count
-    FROM skhpn GROUP BY label ORDER BY count DESC
-  `).all();
+    FROM skhpn ${whereJenis} GROUP BY label ORDER BY count DESC
+  `).all(...jenisParams);
 
   const byJenis = [
     { label: 'Regular', count: totalRegular },
     { label: '0 Rupiah', count: total0Rupiah },
   ];
 
-  const recentSkhpn = db.prepare('SELECT * FROM skhpn ORDER BY id DESC LIMIT 6').all();
+  const recentSkhpn = db.prepare(`SELECT * FROM skhpn ${whereJenis} ORDER BY id DESC LIMIT 6`).all(...jenisParams);
 
   res.json({
+    activeJenis: hasJenis ? jenis : '',
     kpi: {
       totalSkhpn,
+      totalSkhpnAll,
       totalRegular,
       total0Rupiah,
       target,
       capaianPersen: target > 0 ? Math.round((totalSkhpn / target) * 1000) / 10 : 0,
       sisaAlat,
-      sisaAlatRegular: stokReg,
-      sisaAlat0Rupiah: stok0Rp,
-      totalTambahAlat: stokRow.tambah || 0,
-      totalPakaiAlat: stokRow.pakai || 0,
+      sisaAlatTotal,
+      sisaAlatRegular,
+      sisaAlat0Rupiah,
+      totalTambahAlat: activeStokRow.tambah || 0,
+      totalPakaiAlat: activeStokRow.pakai || 0,
       totalSehat,
       totalButaWarna,
       totalSakit,
