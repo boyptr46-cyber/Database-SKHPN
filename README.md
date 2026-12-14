@@ -15,18 +15,19 @@ Aplikasi web berbasis **Node.js + Express + SQLite** untuk pengelolaan database,
 - **Laporan Excel (`.xlsx`) & PDF (`.pdf`)**: Export per **Triwulan 1–4**, **Tahunan**, dan **Bulanan** (terpisah `Regular`, `0 Rupiah`, atau gabungan) dengan kolom ramping (`NO`, `TANGGAL`, `NO. SKHPN`, `NAMA`, `KATEGORI KEPERLUAN`).
 - **Extension Chrome / Edge (`extension/`)**: Sinkronisasi 1-klik dari halaman *Detail Permohonan SKHPN* di `boss.bnn.go.id` sekaligus arsip otomatis dokumen pendukung.
 
-## Cara Menjalankan di Komputer Lokal
+## Cara Menjalankan di Komputer Lokal (Windows)
 
 1. Pastikan **Node.js** (v18 atau lebih baru) sudah terpasang.
-2. Install dependensi:
+2. **Mode Tersembunyi (Tanpa Jendela CMD Hitam — Rekomendasi)**:
+   - Klik ganda **`Jalankan_SIM-SKHPN.vbs`** (otomatis menjalankan server di latar belakang & langsung membuka `http://localhost:3000` di browser).
+   - Untuk mematikan server latar belakang, klik ganda **`Hentikan_SIM-SKHPN.bat`**.
+3. **Mode CMD Biasa (untuk melihat log)**:
+   - Klik ganda **`run.bat`** (otomatis `npm install` jika belum ada, menjalankan server, lalu membuka browser).
+4. Atau lewat terminal manual:
    ```bash
    npm install
-   ```
-3. Jalankan aplikasi:
-   ```bash
    npm start
    ```
-4. Buka browser dan akses: **`http://localhost:3000`**
 5. Untuk mengimpor database Excel lama (`DATA_BASE3.xlsm`):
    - Lewat web: buka menu **Laporan & Excel** → **Import Database Excel**, atau
    - Lewat terminal:
