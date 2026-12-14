@@ -1056,6 +1056,232 @@ app.get('/api/export/:type', (req, res) => {
   res.send(buf);
 });
 
+// ======================== DOWNLOAD PDF DOKUMEN SATUAN ========================
+app.get('/api/pdf/:docType/:id', (req, res) => {
+  const { docType, id } = req.params;
+  const s = getSettingsMap();
+
+  let r = null;
+  let filename = 'Dokumen.pdf';
+  if (docType === 'surat-sehat') {
+    r = db.prepare('SELECT * FROM surat_sehat WHERE id = ?').get(id);
+    if (r) filename = `Surat_Sehat_${sanitizeFileSegment(r.nama)}.pdf`;
+  } else if (docType === 'surat-buta-warna') {
+    r = db.prepare('SELECT * FROM surat_buta_warna WHERE id = ?').get(id);
+    if (r) filename = `Surat_Buta_Warna_${sanitizeFileSegment(r.nama)}.pdf`;
+  } else if (docType === 'surat-sakit') {
+    r = db.prepare('SELECT * FROM surat_sakit WHERE id = ?').get(id);
+    if (r) filename = `Surat_Sakit_${sanitizeFileSegment(r.nama)}.pdf`;
+  } else if (docType === 'skhpn-form' || docType === 'skhpn-cert') {
+    r = db.prepare('SELECT * FROM skhpn WHERE id = ?').get(id);
+    if (r) filename = `${docType === 'skhpn-form' ? 'Formulir_SKHPN' : 'SKHPN'}_${sanitizeFileSegment(r.nama)}.pdf`;
+  } else {
+    return res.status(400).json({ error: 'Jenis dokumen tidak dikenal' });
+  }
+
+  if (!r) return res.status(404).json({ error: 'Data tidak ditemukan' });
+
+  res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+  res.setHeader('Content-Type', 'application/pdf');
+
+  const doc = new PDFDocument({ size: 'A4', margin: 50 });
+  doc.pipe(res);
+
+  const startX = doc.page.margins.left;
+  const pageWidth = doc.page.width - doc.page.margins.left - doc.page.margins.right;
+  const logoBnn = path.join(__dirname, '..', 'public', 'assets', 'logo-bnn.png');
+  const logoKlinik = path.join(__dirname, '..', 'public', 'assets', 'logo-klinik.png');
+
+  // Kop Surat
+  const kopY = 38;
+  if (fs.existsSync(logoBnn)) doc.image(logoBnn, startX, kopY, { fit: [56, 56] });
+  if (fs.existsSync(logoKlinik)) doc.image(logoKlinik, startX + pageWidth - 56, kopY, { fit: [56, 56] });
+
+  doc.font('Times-Bold').fontSize(14).fillColor('#000')
+    .text(s.nama_instansi || 'KLINIK PRATAMA "BNNK CIAMIS"', startX + 64, kopY + 2, { width: pageWidth - 128, align: 'center' });
+  doc.font('Times-Roman').fontSize(9.5)
+    .text(s.alamat || 'Jalan Mr. Iwa Kusumasumantri Blok. 12 Kertasari Ciamis 46213', startX + 64, kopY + 20, { width: pageWidth - 128, align: 'center' })
+    .text(`Telepon : ${s.telepon || '(0265) 771899 / Faximili : (0265) 775093'}`, startX + 64, kopY + 32, { width: pageWidth - 128, align: 'center' })
+    .text(`e-mail : ${s.email || 'klinikpratamabnnkciamis@gmail.com'}`, startX + 64, kopY + 44, { width: pageWidth - 128, align: 'center' });
+
+  const lineY = kopY + 62;
+  doc.lineWidth(1.8).strokeColor('#000').moveTo(startX, lineY).lineTo(startX + pageWidth, lineY).stroke();
+  doc.lineWidth(0.6).moveTo(startX, lineY + 3).lineTo(startX + pageWidth, lineY + 3).stroke();
+
+  let y = lineY + 20;
+
+  function drawTitle(title, nomor) {
+    doc.font('Times-Bold').fontSize(13.5).text(title, startX, y, { width: pageWidth, align: 'center', underline: true });
+    y = doc.y + 4;
+    if (nomor) {
+      doc.font('Times-Roman').fontSize(11).text(`Nomor : ${nomor}`, startX, y, { width: pageWidth, align: 'center' });
+      y = doc.y + 14;
+    } else {
+      y += 10;
+    }
+  }
+
+  function drawKeyValue(rows) {
+    for (const [label, val, boldVal] of rows) {
+      doc.font('Times-Roman').fontSize(11).text(label, startX, y, { width: 145 });
+      doc.text(':', startX + 145, y, { width: 12 });
+      doc.font(boldVal ? 'Times-Bold' : 'Times-Roman').fontSize(11).text(String(val || '-'), startX + 158, y, { width: pageWidth - 158 });
+      y = Math.max(y + 18, doc.y + 4);
+    }
+    y += 6;
+  }
+
+  function drawResultBox(text) {
+    const boxW = 360;
+    const boxX = startX + (pageWidth - boxW) / 2;
+    doc.font('Times-Bold').fontSize(13);
+    const h = Math.max(30, doc.heightOfString(text, { width: boxW - 20 }) + 14);
+    doc.rect(boxX, y, boxW, h).lineWidth(1.2).strokeColor('#000').stroke();
+    doc.text(text, boxX + 10, y + (h - 14) / 2, { width: boxW - 20, align: 'center' });
+    y += h + 16;
+  }
+
+  function drawDoctorSign(dateIso, signY, includeNip = false) {
+    const sx = startX + pageWidth - 220;
+    doc.font('Times-Roman').fontSize(11)
+      .text(`${s.kota || 'Ciamis'}, ${formatTanggalLengkapID(dateIso)}`, sx, signY, { width: 220, align: 'center' })
+      .text('Dokter Pemeriksa,', sx, signY + 15, { width: 220, align: 'center' });
+    doc.font('Times-Bold').fontSize(11)
+      .text(s.dokter_nama || 'dr. Irfan Aktori Abdillah', sx, signY + 78, { width: 220, align: 'center', underline: true });
+    doc.font('Times-Roman').fontSize(9)
+      .text(s.dokter_sip || '', sx, signY + 93, { width: 220, align: 'center' });
+    if (includeNip && s.dokter_nip) {
+      doc.text(s.dokter_nip, sx, signY + 106, { width: 220, align: 'center' });
+    }
+  }
+
+  if (docType === 'surat-sehat') {
+    drawTitle('SURAT KETERANGAN SEHAT', r.nomor_surat || '-');
+    doc.font('Times-Roman').fontSize(11).text('Dengan ini saya menerangkan bahwa :', startX, y);
+    y = doc.y + 10;
+    drawKeyValue([
+      ['Nama', r.nama, true],
+      ['Tempat, Tanggal Lahir', `${r.tempat_tanggal_lahir || '-'}     Umur : ${r.umur || '-'}`, false],
+      ['Alamat', r.alamat, false],
+      ['Pekerjaan', r.pekerjaan, false],
+    ]);
+    doc.font('Times-Roman').fontSize(11).text('Pada pemeriksaan saya hari ini menyatakan dalam keadaan :', startX, y);
+    y = doc.y + 12;
+    drawResultBox(r.status_sehat || 'SEHAT');
+    doc.font('Times-Bold').fontSize(11).text('Untuk keperluan :', startX, y);
+    doc.font('Times-Roman').fontSize(11).text(r.keperluan || '-', startX, doc.y + 2, { width: pageWidth });
+    const footerY = doc.y + 28;
+    const vitals = [
+      ['Berat Badan', `${r.bb || '-'} Kg`],
+      ['Tinggi Badan', `${r.tb || '-'} Cm`],
+      ['TD', `${r.td || '-'} mmHg`],
+      ['Nadi', `${r.nadi || '-'} x/menit`],
+      ['Respirasi', `${r.respirasi || '-'} x/menit`],
+      ['Suhu', `${r.suhu || '-'} °C`],
+    ];
+    let vy = footerY;
+    for (const [vl, vv] of vitals) {
+      doc.font('Times-Roman').fontSize(10.5).text(vl, startX, vy, { width: 90 });
+      doc.text(`: ${vv}`, startX + 92, vy, { width: 130 });
+      vy += 16;
+    }
+    drawDoctorSign(r.tanggal, footerY, false);
+  } else if (docType === 'surat-buta-warna') {
+    drawTitle('SURAT KETERANGAN HASIL BUTA WARNA', r.nomor_surat || '-');
+    doc.font('Times-Roman').fontSize(11).text('Dengan ini saya menerangkan bahwa :', startX, y);
+    y = doc.y + 10;
+    drawKeyValue([
+      ['Nama', r.nama, true],
+      ['Tempat, Tanggal Lahir', `${r.tempat_tanggal_lahir || '-'}     Umur : ${r.umur || '-'}`, false],
+      ['Alamat', r.alamat, false],
+      ['Pekerjaan', r.pekerjaan, false],
+    ]);
+    doc.font('Times-Roman').fontSize(11).text('Pada pemeriksaan test buta warna, saya hari ini menyatakan dalam keadaan :', startX, y);
+    y = doc.y + 12;
+    drawResultBox(r.status_buta_warna || 'TIDAK BUTA WARNA');
+    doc.font('Times-Bold').fontSize(11).text('Untuk keperluan :', startX, y);
+    doc.font('Times-Roman').fontSize(11).text(r.keperluan || '-', startX, doc.y + 2, { width: pageWidth });
+    drawDoctorSign(r.tanggal, doc.y + 32, false);
+  } else if (docType === 'surat-sakit') {
+    drawTitle('SURAT KETERANGAN SAKIT', r.nomor_surat || '-');
+    doc.font('Times-Roman').fontSize(11).text('Dengan ini menerangkan bahwa berdasarkan hasil pemeriksaan yang telah dilakukan kepada pasien :', startX, y, { width: pageWidth });
+    y = doc.y + 12;
+    drawKeyValue([
+      ['Nama', r.nama, true],
+      ['Tempat, Tanggal Lahir', `${r.tempat_tanggal_lahir || '-'}     Umur : ${r.umur || '-'}`, false],
+      ['Alamat', r.alamat, false],
+      ['Pekerjaan', r.pekerjaan, false],
+    ]);
+    doc.font('Times-Roman').fontSize(11).text(
+      `Diberikan istirahat sakit selama ${r.lama_hari} (${r.terbilang}) hari terhitung mulai tanggal ${formatTanggalLengkapID(r.tanggal_mulai)} sampai dengan tanggal ${formatTanggalLengkapID(r.tanggal_sampai)}.`,
+      startX, y + 6, { width: pageWidth, align: 'justify' }
+    );
+    doc.text('Demikian surat ini diberikan untuk diketahui dan dipergunakan sebagaimana mestinya.', startX, doc.y + 12, { width: pageWidth });
+    drawDoctorSign(r.tanggal_mulai, doc.y + 32, false);
+  } else if (docType === 'skhpn-cert') {
+    drawTitle('SURAT KETERANGAN HASIL PEMERIKSAAN NARKOTIKA', r.nomor_skhpn || '-');
+    doc.font('Times-Roman').fontSize(11).text(
+      `Yang bertanda tangan di bawah ini, Dokter Pemeriksa pada ${s.nama_instansi || 'Klinik Pratama BNNK Ciamis'}, menerangkan bahwa telah dilakukan pemeriksaan fisik, wawancara skrining (DAST-10), dan tes urine terhadap :`,
+      startX, y, { width: pageWidth, align: 'justify' }
+    );
+    y = doc.y + 12;
+    drawKeyValue([
+      ['Nama', r.nama, true],
+      ['NIK', r.nik, false],
+      ['Tempat, Tanggal Lahir', `${r.tempat_tanggal_lahir || '-'} (${r.umur || '-'})`, false],
+      ['Jenis Kelamin', r.jenis_kelamin, false],
+      ['Pekerjaan', r.pekerjaan, false],
+      ['Alamat', r.alamat, false],
+      ['Keperluan', r.keperluan, false],
+    ]);
+    doc.font('Times-Roman').fontSize(11).text(`Berdasarkan hasil pemeriksaan yang telah dilakukan pada tanggal ${formatTanggalLengkapID(r.tanggal_registrasi)}, yang bersangkutan dinyatakan :`, startX, y, { width: pageWidth });
+    y = doc.y + 12;
+    drawResultBox(`${String(r.terindikasi || 'TIDAK TERINDIKASI').toUpperCase()} MENGGUNAKAN NARKOTIKA`);
+    doc.font('Times-Bold').fontSize(10.5).text(`Hasil Skrining DAST-10 : `, startX, y, { continued: true })
+      .font('Times-Roman').text(r.skrining_dast10 || 'Tidak Ditemukan Indikasi Masalah');
+    doc.font('Times-Roman').fontSize(11).text('Demikian Surat Keterangan Hasil Pemeriksaan Narkotika ini dibuat dengan sebenarnya untuk dapat dipergunakan sebagaimana mestinya.', startX, doc.y + 10, { width: pageWidth });
+    drawDoctorSign(r.tanggal_terbit || r.tanggal_registrasi, doc.y + 26, true);
+  } else if (docType === 'skhpn-form') {
+    doc.font('Times-Roman').fontSize(10).text(`NO. URUT : ${r.no_urut || '-'} / Reg : ${r.nomor_registrasi || '-'}`, startX, y - 8, { width: pageWidth, align: 'right' });
+    y += 10;
+    drawTitle('FORMULIR\nSURAT KETERANGAN HASIL PEMERIKSAAN NARKOTIKA', '');
+    doc.font('Times-Bold').fontSize(11).text('IDENTITAS DIRI', startX, y);
+    doc.font('Times-Roman').fontSize(11).text('Saya yang bertanda tangan di bawah ini :', startX, doc.y + 4);
+    y = doc.y + 10;
+    drawKeyValue([
+      ['Nama', r.nama, true],
+      ['NIK', r.nik, false],
+      ['Jenis Kelamin', r.jenis_kelamin, false],
+      ['Tempat, Tanggal Lahir', r.tempat_tanggal_lahir, false],
+      ['Alamat', r.alamat, false],
+      ['Pekerjaan', r.pekerjaan, false],
+      ['No. Telepon', r.no_ponsel, false],
+      ['Email', r.email, false],
+      ['Keperluan', r.keperluan, false],
+    ]);
+    doc.font('Times-Roman').fontSize(11).text(
+      'Dengan ini menyatakan bersedia diambil urine untuk keperluan pemeriksaan narkotika di Klinik Pratama BNN Kabupaten Ciamis, dan menyatakan bahwa data identitas yang saya berikan di atas adalah benar.',
+      startX, y, { width: pageWidth, align: 'justify' }
+    );
+    const fy = doc.y + 24;
+    doc.font('Times-Bold').fontSize(10.5).text('Petugas Pemeriksa :', startX, fy);
+    doc.font('Times-Roman').fontSize(10)
+      .text('1. Nama                  : _______________________', startX, fy + 16)
+      .text('   No. Identitas (KTP) : _______________________', startX, fy + 32)
+      .text('2. Nama                  : _______________________', startX, fy + 52)
+      .text('   No. Identitas (KTP) : _______________________', startX, fy + 68);
+
+    const sx = startX + pageWidth - 210;
+    doc.font('Times-Roman').fontSize(11)
+      .text(`${s.kota || 'Ciamis'}, ${formatTanggalLengkapID(r.tanggal_registrasi)}`, sx, fy, { width: 210, align: 'center' })
+      .text('Yang Menyatakan,', sx, fy + 15, { width: 210, align: 'center' });
+    doc.font('Times-Bold').fontSize(11)
+      .text(r.nama, sx, fy + 76, { width: 210, align: 'center', underline: true });
+  }
+
+  doc.end();
+});
+
 app.listen(PORT, () => {
   console.log(`Server Database SKHPN BNNK Ciamis berjalan di http://localhost:${PORT}`);
 });

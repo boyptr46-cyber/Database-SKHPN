@@ -443,7 +443,7 @@ async function loadSehat() {
       </td>
       <td>${esc(r.keperluan || '-')}</td>
       <td class="actions-cell">
-        <button class="btn btn-accent btn-sm" onclick="printSuratSehat(${r.id})">Print Sehat</button>
+        <button class="btn btn-accent btn-sm" onclick="printSuratSehat(${r.id})">Lihat Sehat</button>
         <button class="btn btn-outline btn-sm" onclick="editSehat(${r.id})">Edit</button>
         <button class="btn btn-danger btn-sm" onclick="deleteSehat(${r.id})">Hapus</button>
       </td>
@@ -535,7 +535,7 @@ async function loadBw() {
       </td>
       <td><span class="badge ${String(r.status_buta_warna || '').includes('TIDAK') ? 'badge-ok' : 'badge-warn'}">${esc(r.status_buta_warna || 'TIDAK BUTA WARNA')}</span></td>
       <td class="actions-cell">
-        <button class="btn btn-primary btn-sm" onclick="printButaWarna(${r.id})">Print BW</button>
+        <button class="btn btn-primary btn-sm" onclick="printButaWarna(${r.id})">Lihat BW</button>
         <button class="btn btn-outline btn-sm" onclick="editBw(${r.id})">Edit</button>
         <button class="btn btn-danger btn-sm" onclick="deleteBw(${r.id})">Hapus</button>
       </td>
@@ -621,7 +621,7 @@ async function loadSakit() {
       <td>${formatDateID(r.tanggal_mulai)} s/d ${formatDateID(r.tanggal_sampai)}</td>
       <td><span class="badge badge-warn">${r.lama_hari} (${esc(r.terbilang)}) Hari</span></td>
       <td class="actions-cell">
-        <button class="btn btn-accent btn-sm" onclick="printSuratSakit(${r.id})">Print</button>
+        <button class="btn btn-accent btn-sm" onclick="printSuratSakit(${r.id})">Lihat Sakit</button>
         <button class="btn btn-outline btn-sm" onclick="editSakit(${r.id})">Edit</button>
         <button class="btn btn-danger btn-sm" onclick="deleteSakit(${r.id})">Hapus</button>
       </td>
@@ -930,9 +930,18 @@ function buildKopSurat() {
   `;
 }
 
-function showPrintModal(title, html) {
+function showPrintModal(title, html, pdfUrl = '') {
   document.getElementById('print-modal-title').textContent = title;
   document.getElementById('print-content-area').innerHTML = `<div class="print-paper">${html}</div>`;
+  const pdfBtn = document.getElementById('btn-download-doc-pdf');
+  if (pdfBtn) {
+    if (pdfUrl) {
+      pdfBtn.href = pdfUrl;
+      pdfBtn.style.display = 'inline-flex';
+    } else {
+      pdfBtn.style.display = 'none';
+    }
+  }
   openModal('modal-print');
 }
 
@@ -978,7 +987,7 @@ window.printSkhpnForm = async (id) => {
       </div>
     </div>
   `;
-  showPrintModal(`Formulir Registrasi SKHPN — ${r.nama}`, html);
+  showPrintModal(`Formulir Registrasi SKHPN — ${r.nama}`, html, `/api/pdf/skhpn-form/${r.id}`);
 };
 
 // 2. Lembar Hasil SKHPN
@@ -1018,7 +1027,7 @@ window.printSkhpnCert = async (id) => {
       </div>
     </div>
   `;
-  showPrintModal(`Cetak SKHPN — ${r.nama}`, html);
+  showPrintModal(`Cetak SKHPN — ${r.nama}`, html, `/api/pdf/skhpn-cert/${r.id}`);
 };
 
 // 3. Surat Keterangan Sehat
@@ -1060,7 +1069,7 @@ window.printSuratSehat = (id) => {
       </div>
     </div>
   `;
-  showPrintModal(`Surat Keterangan Sehat — ${r.nama}`, html);
+  showPrintModal(`Surat Keterangan Sehat — ${r.nama}`, html, `/api/pdf/surat-sehat/${r.id}`);
 };
 
 // 4. Surat Keterangan Hasil Buta Warna
@@ -1094,7 +1103,7 @@ window.printButaWarna = (id) => {
       </div>
     </div>
   `;
-  showPrintModal(`Surat Buta Warna — ${r.nama}`, html);
+  showPrintModal(`Surat Buta Warna — ${r.nama}`, html, `/api/pdf/surat-buta-warna/${r.id}`);
 };
 
 // 5. Surat Keterangan Sakit
@@ -1127,7 +1136,7 @@ window.printSuratSakit = (id) => {
       </div>
     </div>
   `;
-  showPrintModal(`Surat Keterangan Sakit — ${r.nama}`, html);
+  showPrintModal(`Surat Keterangan Sakit — ${r.nama}`, html, `/api/pdf/surat-sakit/${r.id}`);
 };
 
 // ================= PASTE CEPAT BOSS BNN =================

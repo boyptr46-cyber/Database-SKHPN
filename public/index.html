@@ -1046,12 +1046,16 @@
   <div class="modal-backdrop" id="modal-print">
     <div class="modal modal-lg">
       <div class="modal-header no-print">
-        <h3 id="print-modal-title">Pratinjau Cetak Dokumen</h3>
+        <h3 id="print-modal-title">Pratinjau Dokumen</h3>
         <div style="display:flex; gap:8px;">
-          <button class="btn btn-accent" onclick="window.print()">
+          <button class="btn btn-primary" onclick="window.print()">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
-            Cetak / Simpan PDF
+            Print
           </button>
+          <a class="btn btn-accent" id="btn-download-doc-pdf" href="#" style="display:none;">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            Simpan PDF
+          </a>
           <button class="btn btn-outline btn-sm" onclick="closeModal('modal-print')">✕</button>
         </div>
       </div>
