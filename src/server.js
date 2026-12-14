@@ -430,10 +430,12 @@ function getActiveArsipDir() {
     if (!fs.existsSync(resolved)) fs.mkdirSync(resolved, { recursive: true });
     return resolved;
   }
-  // Jika ada folder Arsip_SKHPN sejajar dengan folder aplikasi (misal E:\SKHPN 2027\Arsip_SKHPN), gunakan otomatis
-  const siblingDir = path.join(__dirname, '..', '..', 'Arsip_SKHPN');
-  if (fs.existsSync(siblingDir)) {
-    return siblingDir;
+  // Jika ada folder Arsip_SKHPN atau Arsip SKHPN sejajar dengan folder aplikasi (misal E:\SKHPN 2028\Arsip SKHPN), gunakan otomatis
+  for (const name of ['Arsip_SKHPN', 'Arsip SKHPN']) {
+    const siblingDir = path.join(__dirname, '..', '..', name);
+    if (fs.existsSync(siblingDir)) {
+      return siblingDir;
+    }
   }
   if (!fs.existsSync(arsipDir)) fs.mkdirSync(arsipDir, { recursive: true });
   return arsipDir;
