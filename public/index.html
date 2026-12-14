@@ -392,16 +392,47 @@
             </button>
           </div>
           <div class="toolbar">
-            <div>
+            <div class="toolbar-filters">
               <span class="badge badge-info" style="font-size:13px; padding:6px 12px;" id="alat-saldo-pill">Sisa Persediaan: 0 Alat</span>
+              <input type="date" class="input" id="alat-filter-dari" style="width:auto;" title="Dari Tanggal" />
+              <span style="color:var(--text-muted); font-size:12px;">s/d</span>
+              <input type="date" class="input" id="alat-filter-sampai" style="width:auto;" title="Sampai Tanggal" />
+              <button class="btn btn-outline btn-sm" id="btn-alat-reset-tgl" title="Reset Filter Tanggal">Reset</button>
             </div>
             <div style="display:flex; gap:8px;">
               <button class="btn btn-outline" id="btn-export-alat-filtered">Export Excel</button>
+              <button class="btn btn-outline" id="btn-export-alat-pdf-filtered">Export PDF</button>
               <button class="btn btn-primary" id="btn-add-alat">+ Catat Mutasi Alat</button>
             </div>
           </div>
 
+          <!-- LOG PEMAKAIAN PER TANGGAL -->
+          <div class="card" style="margin-bottom:18px;">
+            <div class="card-header">
+              <h2 class="card-title">Log Pemakaian &amp; Penambahan per Tanggal</h2>
+              <span class="badge badge-info" id="alat-daily-count">0 Hari</span>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Tanggal</th>
+                    <th>Penambahan (+)</th>
+                    <th>Total Pemakaian (-)</th>
+                    <th>Rincian Pakai (Regular / 0 Rupiah)</th>
+                    <th>Saldo Akhir Hari</th>
+                  </tr>
+                </thead>
+                <tbody id="alat-daily-body"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- RINCIAN MUTASI ALAT -->
           <div class="card">
+            <div class="card-header">
+              <h2 class="card-title">Rincian Mutasi Alat Tes Urine</h2>
+            </div>
             <div class="table-wrap">
               <table>
                 <thead>

@@ -815,8 +815,19 @@ document.getElementById('form-sakit').addEventListener('submit', async (e) => {
 // ================= REKAP ALAT =================
 let activeAlatJenis = '';
 
+function buildAlatQueryParams() {
+  const params = new URLSearchParams();
+  if (activeAlatJenis) params.set('jenis', activeAlatJenis);
+  const dari = document.getElementById('alat-filter-dari')?.value || '';
+  const sampai = document.getElementById('alat-filter-sampai')?.value || '';
+  if (dari) params.set('dari', dari);
+  if (sampai) params.set('sampai', sampai);
+  const qs = params.toString();
+  return qs ? `?${qs}` : '';
+}
+
 async function loadAlat() {
-  const qs = activeAlatJenis ? `?jenis=${encodeURIComponent(activeAlatJenis)}` : '';
+  const qs = buildAlatQueryParams();
   const data = await api(`/api/rekap-alat${qs}`);
   state.alatList = data.items;
   const label = activeAlatJenis ? `Sisa Stok (${activeAlatJenis})` : 'Total Persediaan';
@@ -824,6 +835,27 @@ async function loadAlat() {
   document.getElementById('tab-alat-all').textContent = data.saldo_total ?? data.saldo_akhir;
   document.getElementById('tab-alat-regular').textContent = data.saldo_regular ?? 0;
   document.getElementById('tab-alat-0rp').textContent = data.saldo_0_rupiah ?? 0;
+
+  // Render Log Pemakaian per Tanggal
+  const daily = data.rekap_harian || [];
+  document.getElementById('alat-daily-count').textContent = `${daily.length} Tanggal`;
+  const dailyBody = document.getElementById('alat-daily-body');
+  if (!daily.length) {
+    dailyBody.innerHTML = '<tr><td colspan="5" style="text-align:center; padding:22px; color:var(--text-muted);">Belum ada log pemakaian pada rentang tanggal ini.</td></tr>';
+  } else {
+    dailyBody.innerHTML = daily.map((d) => `
+      <tr>
+        <td class="cell-main">${formatDateID(d.tanggal)}</td>
+        <td class="mono">${d.penambahan ? `<span class="badge badge-ok">+${d.penambahan}</span>` : '-'}</td>
+        <td class="mono">${d.pemakaian ? `<span class="badge badge-danger">-${d.pemakaian}</span>` : '-'}</td>
+        <td class="mono" style="font-size:12px;">
+          <span class="badge badge-info">Regular: ${d.pakai_regular}</span>
+          <span class="badge badge-warn">0 Rupiah: ${d.pakai_0_rupiah}</span>
+        </td>
+        <td class="mono" style="font-weight:700;">${d.saldo_akhir}</td>
+      </tr>
+    `).join('');
+  }
 
   if (!data.items.length) {
     document.getElementById('alat-table-body').innerHTML = '<tr><td colspan="7" style="text-align:center; padding:28px; color:var(--text-muted);">Belum ada catatan mutasi alat untuk kategori ini.</td></tr>';
@@ -852,9 +884,22 @@ document.querySelectorAll('[data-alat-jenis]').forEach((btn) => {
   });
 });
 
+['alat-filter-dari', 'alat-filter-sampai'].forEach((id) => {
+  document.getElementById(id)?.addEventListener('change', loadAlat);
+});
+
+document.getElementById('btn-alat-reset-tgl')?.addEventListener('click', () => {
+  document.getElementById('alat-filter-dari').value = '';
+  document.getElementById('alat-filter-sampai').value = '';
+  loadAlat();
+});
+
 document.getElementById('btn-export-alat-filtered').addEventListener('click', () => {
-  const qs = activeAlatJenis ? `?jenis=${encodeURIComponent(activeAlatJenis)}` : '';
-  window.location.href = `/api/export/rekap-alat${qs}`;
+  window.location.href = `/api/export/rekap-alat${buildAlatQueryParams()}`;
+});
+
+document.getElementById('btn-export-alat-pdf-filtered')?.addEventListener('click', () => {
+  window.location.href = `/api/export/rekap-alat/pdf${buildAlatQueryParams()}`;
 });
 
 document.getElementById('btn-add-alat').addEventListener('click', () => {
