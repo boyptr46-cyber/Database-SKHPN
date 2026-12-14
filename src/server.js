@@ -777,11 +777,27 @@ app.delete('/api/surat-sakit/:id', (req, res) => {
 });
 
 // ======================== REKAP ALAT ========================
-function buildRekapAlatData({ jenis = '', dari = '', sampai = '' } = {}) {
+function formatBulanLabelID(ym) {
+  const m = String(ym || '').match(/^(\d{4})-(\d{2})$/);
+  if (!m) return ym || '';
+  const bln = BULAN_ID[parseInt(m[2], 10) - 1] || m[2];
+  return `${bln} ${m[1]}`;
+}
+
+function buildRekapAlatData({ jenis = '', dari = '', sampai = '', bulan = '' } = {}) {
+  let startDate = dari;
+  let endDate = sampai;
+  if (bulan && /^\d{4}-\d{2}$/.test(bulan)) {
+    startDate = `${bulan}-01`;
+    endDate = `${bulan}-31`;
+  }
+
   const allRows = db.prepare('SELECT * FROM rekap_alat ORDER BY tanggal ASC, id ASC').all();
   let saldoRegular = 0;
   let saldo0Rupiah = 0;
   for (const r of allRows) {
+    const tgl = String(r.tanggal || '').trim();
+    if (!/^\d{4}-\d{2}-\d{2}/.test(tgl)) continue;
     const diff = (r.penambahan || 0) - (r.pemakaian || 0);
     if (String(r.jenis_alat || 'Regular').toLowerCase() === '0 rupiah') saldo0Rupiah += diff;
     else saldoRegular += diff;
@@ -791,19 +807,48 @@ function buildRekapAlatData({ jenis = '', dari = '', sampai = '' } = {}) {
     ? allRows.filter((r) => String(r.jenis_alat || 'Regular').toLowerCase() === jenis.toLowerCase())
     : allRows;
 
-  // Hitung saldo berjalan sebelum filter tanggal agar saldo tetap akurat
+  // Hanya baris dengan tanggal valid untuk perhitungan saldo & tampilan bersih
+  const validRows = byJenis.filter((r) => /^\d{4}-\d{2}-\d{2}/.test(String(r.tanggal || '').trim()));
+
   let running = 0;
-  const withRunning = byJenis.map((r) => {
+  let saldoAwalPeriode = 0;
+  const withRunning = validRows.map((r) => {
+    const t = String(r.tanggal || '').slice(0, 10);
+    if (startDate && t < startDate) {
+      running += (r.penambahan || 0) - (r.pemakaian || 0);
+      saldoAwalPeriode = running;
+      return { ...r, saldo: running };
+    }
     running += (r.penambahan || 0) - (r.pemakaian || 0);
     return { ...r, saldo: running };
   });
 
   const filtered = withRunning.filter((r) => {
-    const t = String(r.tanggal || '');
-    if (dari && t && t < dari) return false;
-    if (sampai && t && t > sampai) return false;
+    const t = String(r.tanggal || '').slice(0, 10);
+    if (startDate && t < startDate) return false;
+    if (endDate && t > endDate) return false;
     return true;
   });
+
+  // Baris siap cetak (untuk mode per-bulan, tambahkan baris "Mutasi Alat Perpindahan Bulan" di awal jika belum ada)
+  const printableAsc = filtered.slice();
+  if (bulan && /^\d{4}-\d{2}$/.test(bulan)) {
+    const hasMutasiAwal = printableAsc.some(
+      (r) => String(r.tanggal || '').slice(0, 10) === `${bulan}-01` && /mutasi|perpindahan/i.test(String(r.keterangan || ''))
+    );
+    if (!hasMutasiAwal) {
+      printableAsc.unshift({
+        id: 0,
+        tanggal: `${bulan}-01`,
+        jenis_alat: jenis || 'Regular',
+        penambahan: 0,
+        pemakaian: 0,
+        saldo: saldoAwalPeriode,
+        keterangan: 'Mutasi Alat Perpindahan Bulan',
+        is_mutasi_awal: true,
+      });
+    }
+  }
 
   // Log pemakaian per tanggal (dikelompokkan per tanggal)
   const dailyMap = new Map();
@@ -836,20 +881,23 @@ function buildRekapAlatData({ jenis = '', dari = '', sampai = '' } = {}) {
   const rekapHarian = Array.from(dailyMap.values()).reverse();
 
   return {
-    saldo_akhir: filtered.length ? filtered[filtered.length - 1].saldo : running,
+    saldo_awal_periode: saldoAwalPeriode,
+    saldo_akhir: filtered.length ? filtered[filtered.length - 1].saldo : saldoAwalPeriode,
     saldo_total: saldoRegular + saldo0Rupiah,
     saldo_regular: saldoRegular,
     saldo_0_rupiah: saldo0Rupiah,
     rekap_harian: rekapHarian,
     items: filtered.slice().reverse(),
     items_asc: filtered,
+    printable_asc: printableAsc,
   };
 }
 
 app.get('/api/rekap-alat', (req, res) => {
-  const { jenis = '', dari = '', sampai = '' } = req.query;
-  const result = buildRekapAlatData({ jenis, dari, sampai });
+  const { jenis = '', dari = '', sampai = '', bulan = '' } = req.query;
+  const result = buildRekapAlatData({ jenis, dari, sampai, bulan });
   res.json({
+    saldo_awal_periode: result.saldo_awal_periode,
     saldo_akhir: result.saldo_akhir,
     saldo_total: result.saldo_total,
     saldo_regular: result.saldo_regular,
@@ -860,12 +908,13 @@ app.get('/api/rekap-alat', (req, res) => {
 });
 
 app.get('/api/export/rekap-alat/pdf', (req, res) => {
-  const { jenis = '', dari = '', sampai = '' } = req.query;
-  const result = buildRekapAlatData({ jenis, dari, sampai });
+  const { jenis = '', dari = '', sampai = '', bulan = '' } = req.query;
+  const result = buildRekapAlatData({ jenis, dari, sampai, bulan });
   const settings = getSettingsMap();
 
-  const tagJenis = jenis ? `_${jenis.replace(/\s+/g, '_')}` : '_Semua';
-  const filename = `Laporan_Stok_Alat_Urine${tagJenis}_${new Date().toISOString().slice(0, 10)}.pdf`;
+  const tagJenis = jenis ? `_${jenis.replace(/\s+/g, '_')}` : '';
+  const tagPeriode = bulan ? `_${bulan}` : (dari || sampai ? `_${dari || 'awal'}_sd_${sampai || 'akhir'}` : '');
+  const filename = `Rekapan_Alat_Tes_Urine${tagJenis}${tagPeriode}_${new Date().toISOString().slice(0, 10)}.pdf`;
   res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
   res.setHeader('Content-Type', 'application/pdf');
 
@@ -874,161 +923,440 @@ app.get('/api/export/rekap-alat/pdf', (req, res) => {
 
   const pageWidth = doc.page.width - doc.page.margins.left - doc.page.margins.right;
   const startX = doc.page.margins.left;
-  const logoBnn = path.join(__dirname, '..', 'public', 'assets', 'logo-bnn.png');
-  const logoKlinik = path.join(__dirname, '..', 'public', 'assets', 'logo-klinik.png');
+  const tahunJudul = bulan ? bulan.slice(0, 4) : (dari ? dari.slice(0, 4) : new Date().getFullYear());
 
-  const kopY = 34;
-  if (fs.existsSync(logoBnn)) doc.image(logoBnn, startX, kopY, { fit: [52, 52] });
-  if (fs.existsSync(logoKlinik)) doc.image(logoKlinik, startX + pageWidth - 52, kopY, { fit: [52, 52] });
+  // Header persis format Rekapan Alat Tes Urine Persediaan SKHPN
+  const drawRekapAlatTitle = (topY) => {
+    doc.font('Helvetica-Bold').fontSize(12.5).fillColor('#111827')
+      .text('Rekapan Alat Tes Urine Persediaan SKHPN', startX, topY, { width: pageWidth, align: 'center' });
+    doc.font('Helvetica-Bold').fontSize(12).fillColor('#111827')
+      .text(`Klinik Pratama BNNK Ciamis Tahun ${tahunJudul}`, startX, topY + 17, { width: pageWidth, align: 'center' });
+    const subParts = [];
+    if (bulan) subParts.push(`Bulan : ${formatBulanLabelID(bulan)}`);
+    else if (dari || sampai) subParts.push(`Periode : ${dari || '...'} s/d ${sampai || '...'}`);
+    if (jenis) subParts.push(`Jenis Alat : ${jenis}`);
+    if (subParts.length) {
+      doc.font('Helvetica-Bold').fontSize(9.5).fillColor('#334155')
+        .text(subParts.join('   |   '), startX, topY + 35, { width: pageWidth, align: 'center' });
+      return topY + 52;
+    }
+    return topY + 40;
+  };
 
-  doc.font('Helvetica-Bold').fontSize(13).fillColor('#0B2545')
-    .text(settings.nama_instansi || 'KLINIK PRATAMA "BNNK CIAMIS"', startX + 60, kopY + 2, { width: pageWidth - 120, align: 'center' });
-  doc.font('Helvetica').fontSize(8.5).fillColor('#334155')
-    .text(settings.alamat || 'Jalan Mr. Iwa Kusumasumantri Blok. 12 Kertasari Ciamis 46213', startX + 60, kopY + 19, { width: pageWidth - 120, align: 'center' })
-    .text(`Telepon : ${settings.telepon || '(0265) 771899'}`, startX + 60, kopY + 31, { width: pageWidth - 120, align: 'center' })
-    .text(`e-mail : ${settings.email || 'klinikpratamabnnkciamis@gmail.com'}`, startX + 60, kopY + 42, { width: pageWidth - 120, align: 'center' });
-
-  const lineY = kopY + 58;
-  doc.lineWidth(1.6).strokeColor('#0B2545').moveTo(startX, lineY).lineTo(startX + pageWidth, lineY).stroke();
-  doc.lineWidth(0.5).moveTo(startX, lineY + 3).lineTo(startX + pageWidth, lineY + 3).stroke();
-
-  const jenisLabel = jenis ? `Alat ${jenis}` : 'Semua Jenis (Regular & 0 Rupiah)';
-  const rangeLabel = (dari || sampai) ? `  |  Tanggal : ${dari || '...'} s/d ${sampai || '...'}` : '';
-
-  doc.font('Helvetica-Bold').fontSize(12).fillColor('#0F172A')
-    .text('LAPORAN STOK & LOG PEMAKAIAN ALAT TES URINE', startX, lineY + 14, { width: pageWidth, align: 'center' });
-  doc.font('Helvetica').fontSize(9).fillColor('#475569')
-    .text(`Kategori : ${jenisLabel}${rangeLabel}  |  Sisa Persediaan : ${result.saldo_akhir} Alat`, startX, lineY + 30, { width: pageWidth, align: 'center' });
-
-  let y = lineY + 50;
-
-  // BAGIAN 1: LOG PEMAKAIAN PER TANGGAL
-  doc.font('Helvetica-Bold').fontSize(9.5).fillColor('#0B2545').text('A. RINGKASAN PEMAKAIAN PER TANGGAL', startX, y);
-  y += 14;
-
-  const dailyCols = [
-    { key: 'no', label: 'NO', width: 32, align: 'center' },
-    { key: 'tgl', label: 'TANGGAL', width: 95, align: 'center' },
-    { key: 'tambah', label: 'MASUK (+)', width: 80, align: 'center' },
-    { key: 'pakai', label: 'TERPAKAI (-)', width: 85, align: 'center' },
-    { key: 'rincian', label: 'RINCIAN PAKAI', width: 138, align: 'left' },
-    { key: 'saldo', label: 'SALDO AKHIR', width: 85, align: 'center' },
+  // 5 kolom persis seperti Excel REKAP ALAT (header oranye/peach #F4B084, border tegas hitam)
+  const cols = [
+    { key: 'tgl', label: 'Tanggal', width: 82, align: 'center' },
+    { key: 'tambah', label: 'Jumlah\nPenambahan\nAlat', width: 88, align: 'center' },
+    { key: 'pakai', label: 'Pemakaian\nAlat', width: 78, align: 'center' },
+    { key: 'saldo', label: 'Jumlah\nPersediaan\nAlat', width: 88, align: 'center' },
+    { key: 'ket', label: 'Keterangan', width: pageWidth - 336, align: 'center' },
   ];
 
-  function drawHeader(cols, topY) {
-    doc.rect(startX, topY, pageWidth, 20).fill('#0B2545');
+  function drawAlatHeader(topY) {
+    const headerH = 38;
     let cx = startX;
-    doc.font('Helvetica-Bold').fontSize(8).fillColor('#FFFFFF');
     for (const c of cols) {
-      doc.text(c.label, cx + 4, topY + 6, { width: c.width - 8, align: c.align });
+      doc.rect(cx, topY, c.width, headerH).fillAndStroke('#F4B084', '#111827');
+      const lines = c.label.split('\n');
+      const textTop = lines.length === 1 ? topY + 14 : (lines.length === 2 ? topY + 9 : topY + 4);
+      doc.font('Helvetica-Bold').fontSize(8.5).fillColor('#111827')
+        .text(c.label, cx + 4, textTop, { width: c.width - 8, align: 'center', lineGap: 1 });
       cx += c.width;
     }
-    return topY + 20;
+    return topY + headerH;
   }
 
-  y = drawHeader(dailyCols, y);
-  const dailyAsc = result.rekap_harian.slice().reverse();
-  if (!dailyAsc.length) {
-    doc.rect(startX, y, pageWidth, 24).strokeColor('#CBD5E1').lineWidth(0.5).stroke();
-    doc.font('Helvetica-Oblique').fontSize(8.5).fillColor('#64748B')
-      .text('Tidak ada data pada periode ini.', startX, y + 7, { width: pageWidth, align: 'center' });
+  let y = drawRekapAlatTitle(36);
+  y = drawAlatHeader(y);
+
+  const rows = result.printable_asc;
+  let totalTambah = 0;
+  let totalPakai = 0;
+
+  if (!rows.length) {
+    doc.rect(startX, y, pageWidth, 24).strokeColor('#111827').lineWidth(0.7).stroke();
+    doc.font('Helvetica-Oblique').fontSize(8.5).fillColor('#475569')
+      .text('Belum ada data mutasi alat pada periode ini.', startX, y + 7, { width: pageWidth, align: 'center' });
     y += 24;
   } else {
-    dailyAsc.forEach((d, idx) => {
-      if (y + 19 > doc.page.height - 65) {
-        doc.addPage();
-        y = drawHeader(dailyCols, 40);
-      }
-      if (idx % 2 === 1) doc.rect(startX, y, pageWidth, 19).fill('#F8FAFC');
-      doc.rect(startX, y, pageWidth, 19).strokeColor('#E2E8F0').lineWidth(0.5).stroke();
+    rows.forEach((r) => {
+      const tambahVal = r.penambahan || 0;
+      const pakaiVal = r.pemakaian || 0;
+      totalTambah += tambahVal;
+      totalPakai += pakaiVal;
+
       const vals = {
+        tgl: formatTanggalPendek(r.tanggal),
+        tambah: r.is_mutasi_awal ? '0' : (tambahVal ? String(tambahVal) : ''),
+        pakai: pakaiVal ? String(pakaiVal) : '',
+        saldo: String(r.saldo),
+        ket: r.keterangan || (pakaiVal ? 'terpakai' : (tambahVal ? 'tambah alat' : '')),
+      };
+      doc.font('Helvetica').fontSize(8.8);
+      const ketW = cols[4].width - 10;
+      const h = Math.max(20, doc.heightOfString(vals.ket || '-', { width: ketW }) + 8);
+      if (y + h > doc.page.height - 65) {
+        doc.addPage();
+        y = drawRekapAlatTitle(36);
+        y = drawAlatHeader(y);
+      }
+
+      let cx = startX;
+      for (const c of cols) {
+        const isYellowKet = c.key === 'ket' && tambahVal > 0;
+        if (isYellowKet) {
+          doc.rect(cx, y, c.width, h).fillAndStroke('#FFFF00', '#111827');
+        } else {
+          doc.rect(cx, y, c.width, h).lineWidth(0.6).strokeColor('#111827').stroke();
+        }
+        doc.font('Helvetica').fontSize(8.8).fillColor('#111827')
+          .text(vals[c.key], cx + 4, y + 5, { width: c.width - 8, align: c.align });
+        cx += c.width;
+      }
+      y += h;
+    });
+  }
+
+  // Baris Jumlah di bawah tabel
+  if (y + 24 > doc.page.height - 55) {
+    doc.addPage();
+    y = drawRekapAlatTitle(36);
+    y = drawAlatHeader(y);
+  }
+  const sumVals = {
+    tgl: 'Jumlah',
+    tambah: String(totalTambah),
+    pakai: String(totalPakai),
+    saldo: String(result.saldo_akhir),
+    ket: '',
+  };
+  let scx = startX;
+  for (const c of cols) {
+    doc.rect(scx, y, c.width, 22).fillAndStroke('#FDE9D9', '#111827');
+    doc.font('Helvetica-Bold').fontSize(9).fillColor('#111827')
+      .text(sumVals[c.key], scx + 4, y + 6, { width: c.width - 8, align: c.align });
+    scx += c.width;
+  }
+  y += 22;
+
+  // Ringkasan Log Pemakaian per Tanggal (jika ada data)
+  const dailyAsc = result.rekap_harian.slice().reverse();
+  if (dailyAsc.length) {
+    y += 18;
+    if (y + 65 > doc.page.height - 60) {
+      doc.addPage();
+      y = 40;
+    }
+    doc.font('Helvetica-Bold').fontSize(10).fillColor('#111827')
+      .text('Ringkasan Log Pemakaian per Tanggal', startX, y);
+    y += 15;
+
+    const dCols = [
+      { key: 'no', label: 'No', width: 32, align: 'center' },
+      { key: 'tgl', label: 'Tanggal', width: 88, align: 'center' },
+      { key: 'tambah', label: 'Penambahan (+)', width: 85, align: 'center' },
+      { key: 'pakai', label: 'Pemakaian (-)', width: 85, align: 'center' },
+      { key: 'rincian', label: 'Rincian (Reg / 0 Rp)', width: 135, align: 'center' },
+      { key: 'saldo', label: 'Saldo Akhir', width: pageWidth - 425, align: 'center' },
+    ];
+    const drawDailyHdr = (topY) => {
+      let cx = startX;
+      for (const c of dCols) {
+        doc.rect(cx, topY, c.width, 22).fillAndStroke('#F4B084', '#111827');
+        doc.font('Helvetica-Bold').fontSize(8.2).fillColor('#111827')
+          .text(c.label, cx + 3, topY + 6, { width: c.width - 6, align: 'center' });
+        cx += c.width;
+      }
+      return topY + 22;
+    };
+    y = drawDailyHdr(y);
+    dailyAsc.forEach((d, idx) => {
+      if (y + 19 > doc.page.height - 55) {
+        doc.addPage();
+        y = drawDailyHdr(40);
+      }
+      const dVals = {
         no: String(idx + 1),
         tgl: formatTanggalPendek(d.tanggal),
-        tambah: d.penambahan ? `+${d.penambahan}` : '-',
-        pakai: d.pemakaian ? `-${d.pemakaian}` : '-',
+        tambah: d.penambahan ? String(d.penambahan) : '-',
+        pakai: d.pemakaian ? String(d.pemakaian) : '-',
         rincian: `Reg: ${d.pakai_regular} | 0 Rp: ${d.pakai_0_rupiah}`,
         saldo: String(d.saldo_akhir),
       };
       let cx = startX;
-      doc.font('Helvetica').fontSize(8).fillColor('#0F172A');
-      for (const c of dailyCols) {
-        doc.text(vals[c.key], cx + 4, y + 5, { width: c.width - 8, align: c.align });
+      for (const c of dCols) {
+        doc.rect(cx, y, c.width, 19).lineWidth(0.5).strokeColor('#111827').stroke();
+        doc.font('Helvetica').fontSize(8.2).fillColor('#111827')
+          .text(dVals[c.key], cx + 3, y + 5, { width: c.width - 6, align: c.align });
         cx += c.width;
       }
       y += 19;
     });
   }
 
-  // BAGIAN 2: RINCIAN MUTASI
-  y += 18;
-  if (y + 60 > doc.page.height - 65) {
-    doc.addPage();
-    y = 40;
-  }
-  doc.font('Helvetica-Bold').fontSize(9.5).fillColor('#0B2545').text('B. RINCIAN LOG MUTASI ALAT TES URINE', startX, y);
-  y += 14;
-
-  const logCols = [
-    { key: 'no', label: 'NO', width: 28, align: 'center' },
-    { key: 'tgl', label: 'TANGGAL', width: 68, align: 'center' },
-    { key: 'jenis', label: 'JENIS', width: 62, align: 'center' },
-    { key: 'tambah', label: 'MASUK', width: 46, align: 'center' },
-    { key: 'pakai', label: 'PAKAI', width: 46, align: 'center' },
-    { key: 'saldo', label: 'SALDO', width: 48, align: 'center' },
-    { key: 'ket', label: 'KETERANGAN', width: 217, align: 'left' },
-  ];
-
-  y = drawHeader(logCols, y);
-  result.items_asc.forEach((r, idx) => {
-    const vals = {
-      no: String(idx + 1),
-      tgl: formatTanggalPendek(r.tanggal),
-      jenis: r.jenis_alat || 'Regular',
-      tambah: r.penambahan ? `+${r.penambahan}` : '-',
-      pakai: r.pemakaian ? `-${r.pemakaian}` : '-',
-      saldo: String(r.saldo),
-      ket: r.keterangan || '-',
-    };
-    doc.font('Helvetica').fontSize(7.8);
-    const h = Math.max(18, doc.heightOfString(vals.ket, { width: 209 }) + 8);
-    if (y + h > doc.page.height - 65) {
-      doc.addPage();
-      y = drawHeader(logCols, 40);
-    }
-    if (idx % 2 === 1) doc.rect(startX, y, pageWidth, h).fill('#F8FAFC');
-    doc.rect(startX, y, pageWidth, h).strokeColor('#E2E8F0').lineWidth(0.5).stroke();
-    let cx = startX;
-    doc.fillColor('#0F172A').font('Helvetica').fontSize(7.8);
-    for (const c of logCols) {
-      doc.text(vals[c.key], cx + 4, y + 4, { width: c.width - 8, align: c.align });
-      cx += c.width;
-    }
-    y += h;
-  });
-
   // Tanda Tangan
-  if (y + 105 > doc.page.height - 40) {
+  if (y + 95 > doc.page.height - 36) {
     doc.addPage();
-    y = 50;
+    y = 45;
   }
   const signX = startX + pageWidth - 210;
-  const signY = y + 20;
-  doc.font('Helvetica').fontSize(9).fillColor('#0F172A')
+  const signY = y + 18;
+  doc.font('Helvetica').fontSize(9).fillColor('#111827')
     .text(`${settings.kota || 'Ciamis'}, ${formatTanggalLengkapID(new Date().toISOString().slice(0, 10))}`, signX, signY, { width: 210, align: 'center' })
     .text('Dokter Pemeriksa,', signX, signY + 13, { width: 210, align: 'center' });
   doc.font('Helvetica-Bold').fontSize(9)
-    .text(settings.dokter_nama || 'dr. Irfan Aktori Abdillah', signX, signY + 62, { width: 210, align: 'center', underline: true });
-  doc.font('Helvetica').fontSize(7.8).fillColor('#475569')
-    .text(settings.dokter_sip || '', signX, signY + 75, { width: 210, align: 'center' });
+    .text(settings.dokter_nama || 'dr. Irfan Aktori Abdillah', signX, signY + 58, { width: 210, align: 'center', underline: true });
+  doc.font('Helvetica').fontSize(7.8).fillColor('#334155')
+    .text(settings.dokter_sip || '', signX, signY + 71, { width: 210, align: 'center' });
 
   const range = doc.bufferedPageRange();
   for (let i = range.start; i < range.start + range.count; i++) {
     doc.switchToPage(i);
-    doc.font('Helvetica').fontSize(7.5).fillColor('#94A3B8')
-      .text(`Dicetak dari SIM-SKHPN Klinik Pratama BNNK Ciamis  •  Halaman ${i + 1} dari ${range.count}`, startX, doc.page.height - 28, { width: pageWidth, align: 'center' });
+    doc.font('Helvetica').fontSize(7.5).fillColor('#64748B')
+      .text(`Halaman ${i + 1} dari ${range.count}`, startX, doc.page.height - 26, { width: pageWidth, align: 'right', lineBreak: false });
   }
 
   doc.end();
+});
+
+// ======================== DAFTAR LAYANAN SKHPN (PER PETUGAS & TANGGAL) ========================
+function queryDaftarLayanan({ bulan = '', tahun = '', petugas = '', jenis = '' } = {}) {
+  const where = [];
+  const params = [];
+  if (bulan && /^\d{4}-\d{2}$/.test(bulan)) {
+    where.push('tanggal LIKE ?');
+    params.push(`${bulan}%`);
+  } else if (tahun && /^\d{4}$/.test(tahun)) {
+    where.push('tanggal LIKE ?');
+    params.push(`${tahun}%`);
+  }
+  if (petugas) {
+    where.push('LOWER(TRIM(nama_petugas)) = LOWER(TRIM(?))');
+    params.push(petugas);
+  }
+  if (jenis) {
+    where.push("LOWER(COALESCE(jenis_layanan, 'Regular')) = LOWER(?)");
+    params.push(jenis);
+  }
+  const whereSql = where.length ? `WHERE ${where.join(' AND ')}` : '';
+  const items = db.prepare(`SELECT * FROM daftar_layanan_skhpn ${whereSql} ORDER BY tanggal ASC, id ASC`).all(...params);
+  const totalLayanan = items.reduce((sum, r) => sum + (parseInt(r.jumlah_layanan, 10) || 0), 0);
+  const dbPetugas = db.prepare("SELECT DISTINCT TRIM(nama_petugas) AS p FROM daftar_layanan_skhpn WHERE TRIM(COALESCE(nama_petugas,'')) != '' ORDER BY p ASC").all().map((r) => r.p);
+  const petugasList = Array.from(new Set(['YUDI', 'YAZIR', 'IWAN', ...dbPetugas]));
+  return { items, total_layanan: totalLayanan, petugas_list: petugasList };
+}
+
+app.get('/api/daftar-layanan', (req, res) => {
+  const { bulan = '', tahun = '', petugas = '', jenis = '' } = req.query;
+  res.json(queryDaftarLayanan({ bulan, tahun, petugas, jenis }));
+});
+
+app.post('/api/daftar-layanan', (req, res) => {
+  const b = req.body || {};
+  if (!b.tanggal || !b.nama_petugas) {
+    return res.status(400).json({ error: 'Tanggal dan Nama Petugas wajib diisi' });
+  }
+  const jml = parseInt(b.jumlah_layanan, 10);
+  if (!jml || jml < 1) {
+    return res.status(400).json({ error: 'Jumlah layanan minimal 1' });
+  }
+  const info = db.prepare(`
+    INSERT INTO daftar_layanan_skhpn (tanggal, nama_petugas, jumlah_layanan, jenis_layanan, keterangan)
+    VALUES (?, ?, ?, ?, ?)
+  `).run(b.tanggal, String(b.nama_petugas).trim().toUpperCase(), jml, b.jenis_layanan || 'Regular', b.keterangan || '');
+  res.status(201).json(db.prepare('SELECT * FROM daftar_layanan_skhpn WHERE id = ?').get(info.lastInsertRowid));
+});
+
+app.put('/api/daftar-layanan/:id', (req, res) => {
+  const b = req.body || {};
+  const existing = db.prepare('SELECT * FROM daftar_layanan_skhpn WHERE id = ?').get(req.params.id);
+  if (!existing) return res.status(404).json({ error: 'Data tidak ditemukan' });
+  db.prepare(`
+    UPDATE daftar_layanan_skhpn
+    SET tanggal = ?, nama_petugas = ?, jumlah_layanan = ?, jenis_layanan = ?, keterangan = ?
+    WHERE id = ?
+  `).run(
+    b.tanggal || existing.tanggal,
+    String(b.nama_petugas || existing.nama_petugas).trim().toUpperCase(),
+    parseInt(b.jumlah_layanan, 10) || existing.jumlah_layanan,
+    b.jenis_layanan || existing.jenis_layanan || 'Regular',
+    b.keterangan !== undefined ? b.keterangan : existing.keterangan,
+    req.params.id
+  );
+  res.json(db.prepare('SELECT * FROM daftar_layanan_skhpn WHERE id = ?').get(req.params.id));
+});
+
+app.delete('/api/daftar-layanan/:id', (req, res) => {
+  db.prepare('DELETE FROM daftar_layanan_skhpn WHERE id = ?').run(req.params.id);
+  res.json({ ok: true });
+});
+
+app.post('/api/daftar-layanan/sync-skhpn', (req, res) => {
+  const { bulan = '', nama_petugas = 'YUDI', jenis = '' } = req.body || {};
+  if (!bulan || !/^\d{4}-\d{2}$/.test(bulan)) {
+    return res.status(400).json({ error: 'Pilih bulan (YYYY-MM) terlebih dahulu' });
+  }
+  const where = ['tanggal_registrasi LIKE ?'];
+  const params = [`${bulan}%`];
+  if (jenis) {
+    where.push("LOWER(COALESCE(jenis_pemohon, 'Regular')) = LOWER(?)");
+    params.push(jenis);
+  }
+  const grouped = db.prepare(`
+    SELECT tanggal_registrasi AS tanggal, COUNT(*) AS jml
+    FROM skhpn
+    WHERE ${where.join(' AND ')}
+    GROUP BY tanggal_registrasi
+    ORDER BY tanggal_registrasi ASC
+  `).all(...params);
+
+  let inserted = 0;
+  const checkStmt = db.prepare('SELECT id FROM daftar_layanan_skhpn WHERE tanggal = ? AND LOWER(COALESCE(jenis_layanan,\'Regular\')) = LOWER(?)');
+  const insStmt = db.prepare('INSERT INTO daftar_layanan_skhpn (tanggal, nama_petugas, jumlah_layanan, jenis_layanan, keterangan) VALUES (?, ?, ?, ?, ?)');
+  const jns = jenis || 'Regular';
+  for (const g of grouped) {
+    if (!g.tanggal) continue;
+    const exists = checkStmt.get(g.tanggal, jns);
+    if (!exists) {
+      insStmt.run(g.tanggal, String(nama_petugas || 'YUDI').trim().toUpperCase(), g.jml, jns, 'Sinkronisasi dari Database SKHPN');
+      inserted++;
+    }
+  }
+  res.json({ ok: true, inserted, total_dates: grouped.length });
+});
+
+app.get('/api/export/daftar-layanan/pdf', (req, res) => {
+  const { bulan = '', tahun = '', petugas = '', jenis = '' } = req.query;
+  const { items, total_layanan } = queryDaftarLayanan({ bulan, tahun, petugas, jenis });
+
+  const tagPeriode = bulan ? `_${bulan}` : (tahun ? `_${tahun}` : '');
+  const tagJenis = jenis ? `_${jenis.replace(/\s+/g, '_')}` : '';
+  const filename = `Daftar_Layanan_SKHPN${tagJenis}${tagPeriode}_${new Date().toISOString().slice(0, 10)}.pdf`;
+  res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+  res.setHeader('Content-Type', 'application/pdf');
+
+  const doc = new PDFDocument({ size: 'A4', margin: 42, bufferPages: true });
+  doc.pipe(res);
+
+  const pageWidth = doc.page.width - doc.page.margins.left - doc.page.margins.right;
+  const startX = doc.page.margins.left;
+
+  const periodeLabel = bulan
+    ? `BULAN : ${formatBulanLabelID(bulan).toUpperCase()}`
+    : (tahun ? `TAHUN : ${tahun}` : `PERIODE : SEMUA DATA`);
+  const extraSub = [jenis ? `JENIS : ${jenis.toUpperCase()}` : '', petugas ? `PETUGAS : ${petugas.toUpperCase()}` : ''].filter(Boolean).join('   |   ');
+
+  const cols = [
+    { key: 'no', label: 'NO', width: 42, align: 'center' },
+    { key: 'tgl', label: 'TANGGAL', width: 95, align: 'center' },
+    { key: 'petugas', label: 'NAMA PETUGAS', width: 138, align: 'center' },
+    { key: 'jumlah', label: 'JUMLAH\nLAYANAN', width: 98, align: 'center' },
+    { key: 'ttd', label: 'TANDA TANGAN', width: pageWidth - 373, align: 'center' },
+  ];
+
+  function drawLayananHeader(topY) {
+    doc.font('Helvetica-Bold').fontSize(12.5).fillColor('#111827')
+      .text('DAFTAR LAYANAN SKHPN', startX, topY, { width: pageWidth, align: 'center' });
+    doc.font('Helvetica-Bold').fontSize(9.5).fillColor('#111827')
+      .text(periodeLabel + (extraSub ? `   |   ${extraSub}` : ''), startX, topY + 24, { width: pageWidth, align: 'left' });
+
+    const hdrY = topY + 42;
+    const hdrH = 30;
+    let cx = startX;
+    for (const c of cols) {
+      doc.rect(cx, hdrY, c.width, hdrH).lineWidth(0.8).strokeColor('#111827').stroke();
+      const lines = c.label.split('\n');
+      const textTop = lines.length === 1 ? hdrY + 10 : hdrY + 5;
+      doc.font('Helvetica-Bold').fontSize(9).fillColor('#111827')
+        .text(c.label, cx + 4, textTop, { width: c.width - 8, align: 'center', lineGap: 1 });
+      cx += c.width;
+    }
+    return hdrY + hdrH;
+  }
+
+  let y = drawLayananHeader(38);
+  const rowH = 26;
+  const minRows = Math.max(items.length, 16);
+
+  for (let i = 0; i < minRows; i++) {
+    if (y + rowH > doc.page.height - 75) {
+      doc.addPage();
+      y = drawLayananHeader(38);
+    }
+    const r = items[i];
+    const vals = r
+      ? {
+          no: String(i + 1),
+          tgl: formatTanggalPendek(r.tanggal),
+          petugas: String(r.nama_petugas || '').toUpperCase(),
+          jumlah: String(r.jumlah_layanan || 0),
+          ttd: '',
+        }
+      : { no: '', tgl: '', petugas: '', jumlah: '', ttd: '' };
+
+    let cx = startX;
+    for (const c of cols) {
+      doc.rect(cx, y, c.width, rowH).lineWidth(0.7).strokeColor('#111827').stroke();
+      if (vals[c.key]) {
+        doc.font('Helvetica').fontSize(9.5).fillColor('#111827')
+          .text(vals[c.key], cx + 4, y + 8, { width: c.width - 8, align: c.align });
+      }
+      cx += c.width;
+    }
+    y += rowH;
+  }
+
+  // Baris JUMLAH LAYANAN persis seperti Excel DAFTAR PENERIMA LAYANA
+  if (y + 28 > doc.page.height - 45) {
+    doc.addPage();
+    y = drawLayananHeader(38);
+  }
+  const leftSpan = cols[0].width + cols[1].width + cols[2].width;
+  doc.rect(startX, y, leftSpan, 26).lineWidth(0.9).strokeColor('#111827').stroke();
+  doc.font('Helvetica-Bold').fontSize(10).fillColor('#111827')
+    .text('JUMLAH LAYANAN', startX, y + 8, { width: leftSpan, align: 'center' });
+
+  doc.rect(startX + leftSpan, y, cols[3].width, 26).lineWidth(0.9).strokeColor('#111827').stroke();
+  doc.font('Helvetica-Bold').fontSize(10.5).fillColor('#111827')
+    .text(String(total_layanan), startX + leftSpan, y + 8, { width: cols[3].width, align: 'center' });
+
+  doc.rect(startX + leftSpan + cols[3].width, y, cols[4].width, 26).lineWidth(0.9).strokeColor('#111827').stroke();
+
+  const range = doc.bufferedPageRange();
+  for (let i = range.start; i < range.start + range.count; i++) {
+    doc.switchToPage(i);
+    doc.font('Helvetica').fontSize(7.5).fillColor('#64748B')
+      .text(`Page ${i + 1} / ${range.count}`, startX, doc.page.height - 26, { width: pageWidth, align: 'right', lineBreak: false });
+  }
+
+  doc.end();
+});
+
+app.get('/api/export/daftar-layanan', (req, res) => {
+  const { bulan = '', tahun = '', petugas = '', jenis = '' } = req.query;
+  const { items, total_layanan } = queryDaftarLayanan({ bulan, tahun, petugas, jenis });
+  const wb = XLSX.utils.book_new();
+  const rows = items.map((r, i) => ({
+    NO: i + 1,
+    TANGGAL: formatTanggalPendek(r.tanggal),
+    'NAMA PETUGAS': String(r.nama_petugas || '').toUpperCase(),
+    'JUMLAH LAYANAN': r.jumlah_layanan || 0,
+    'TANDA TANGAN': '',
+  }));
+  rows.push({
+    NO: '',
+    TANGGAL: '',
+    'NAMA PETUGAS': 'JUMLAH LAYANAN',
+    'JUMLAH LAYANAN': total_layanan,
+    'TANDA TANGAN': '',
+  });
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows), 'DAFTAR LAYANAN SKHPN');
+  const tagPeriode = bulan ? `_${bulan}` : (tahun ? `_${tahun}` : '');
+  const filename = `Daftar_Layanan_SKHPN${tagPeriode}_${new Date().toISOString().slice(0, 10)}.xlsx`;
+  const buf = XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' });
+  res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+  res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+  res.send(buf);
 });
 
 app.post('/api/rekap-alat', (req, res) => {
@@ -1346,10 +1674,17 @@ app.get('/api/export/:type', (req, res) => {
   } else if (type === 'rekap-alat') {
     const dari = req.query.dari || '';
     const sampai = req.query.sampai || '';
-    const result = buildRekapAlatData({ jenis, dari, sampai });
+    const result = buildRekapAlatData({ jenis, dari, sampai, bulan });
+    const rekapData = result.printable_asc.map((r) => ({
+      Tanggal: formatTanggalPendek(r.tanggal),
+      'Jumlah Penambahan Alat': r.is_mutasi_awal ? 0 : (r.penambahan || ''),
+      'Pemakaian Alat': r.pemakaian || '',
+      'Jumlah Persediaan Alat': r.saldo,
+      Keterangan: r.keterangan || '',
+    }));
     const dailyData = result.rekap_harian.map((d, i) => ({
       NO: i + 1,
-      TANGGAL: d.tanggal,
+      TANGGAL: formatTanggalPendek(d.tanggal),
       'PENAMBAHAN (+)': d.penambahan,
       'PEMAKAIAN (-)': d.pemakaian,
       'PAKAI REGULAR': d.pakai_regular,
@@ -1357,20 +1692,11 @@ app.get('/api/export/:type', (req, res) => {
       'SALDO AKHIR': d.saldo_akhir,
       'JUMLAH TRANSAKSI': d.transaksi,
     }));
-    const detailData = result.items_asc.map((r, i) => ({
-      NO: i + 1,
-      TANGGAL: r.tanggal,
-      'JENIS ALAT': r.jenis_alat || 'Regular',
-      PENAMBAHAN: r.penambahan,
-      PEMAKAIAN: r.pemakaian,
-      'PERSEDIAAN (SALDO)': r.saldo,
-      KETERANGAN: r.keterangan,
-    }));
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rekapData.length ? rekapData : [{ INFO: 'Belum ada data' }]), 'REKAP ALAT');
     XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(dailyData.length ? dailyData : [{ INFO: 'Belum ada data' }]), 'LOG PER TANGGAL');
-    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(detailData.length ? detailData : [{ INFO: 'Belum ada data' }]), 'RINCIAN MUTASI');
     const tag = jenis ? `_${jenis.replace(/\s+/g, '_')}` : '';
-    const rangeTag = (dari || sampai) ? `_${dari || 'awal'}_sd_${sampai || 'akhir'}` : '';
-    filename = `Rekap_Alat_Urine${tag}${rangeTag}_${new Date().toISOString().slice(0, 10)}.xlsx`;
+    const rangeTag = bulan ? `_${bulan}` : ((dari || sampai) ? `_${dari || 'awal'}_sd_${sampai || 'akhir'}` : '');
+    filename = `Rekapan_Alat_Tes_Urine${tag}${rangeTag}_${new Date().toISOString().slice(0, 10)}.xlsx`;
   } else {
     return res.status(400).json({ error: 'Tipe export tidak dikenal' });
   }

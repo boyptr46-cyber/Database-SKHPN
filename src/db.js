@@ -124,6 +124,16 @@ db.exec(`
     created_at TEXT DEFAULT (datetime('now', 'localtime'))
   );
 
+  CREATE TABLE IF NOT EXISTS daftar_layanan_skhpn (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    tanggal TEXT NOT NULL,
+    nama_petugas TEXT NOT NULL,
+    jumlah_layanan INTEGER DEFAULT 1,
+    jenis_layanan TEXT DEFAULT 'Regular',
+    keterangan TEXT DEFAULT '',
+    created_at TEXT DEFAULT (datetime('now', 'localtime'))
+  );
+
   CREATE TABLE IF NOT EXISTS settings (
     key TEXT PRIMARY KEY,
     value TEXT
@@ -137,6 +147,7 @@ db.exec(`
   CREATE INDEX IF NOT EXISTS idx_sehat_tanggal ON surat_sehat(tanggal);
   CREATE INDEX IF NOT EXISTS idx_bw_tanggal ON surat_buta_warna(tanggal);
   CREATE INDEX IF NOT EXISTS idx_sakit_tanggal ON surat_sakit(tanggal_mulai);
+  CREATE INDEX IF NOT EXISTS idx_daftar_layanan_tanggal ON daftar_layanan_skhpn(tanggal);
 `);
 
 // Safe migration: add jenis_alat to existing rekap_alat table if missing

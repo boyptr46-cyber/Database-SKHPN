@@ -69,6 +69,11 @@
         </button>
 
         <div class="nav-section-label">Administrasi</div>
+        <button class="nav-item" data-view="layanan" id="nav-layanan">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="M9 12h6"/><path d="M9 16h6"/></svg>
+          <span>Daftar Layanan SKHPN</span>
+        </button>
+
         <button class="nav-item" data-view="laporan" id="nav-laporan">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
           <span>Laporan &amp; Excel</span>
@@ -394,10 +399,11 @@
           <div class="toolbar">
             <div class="toolbar-filters">
               <span class="badge badge-info" style="font-size:13px; padding:6px 12px;" id="alat-saldo-pill">Sisa Persediaan: 0 Alat</span>
+              <input type="month" class="input" id="alat-filter-bulan" style="width:auto;" title="Filter per Bulan (Format Rekapan Bulanan)" />
               <input type="date" class="input" id="alat-filter-dari" style="width:auto;" title="Dari Tanggal" />
               <span style="color:var(--text-muted); font-size:12px;">s/d</span>
               <input type="date" class="input" id="alat-filter-sampai" style="width:auto;" title="Sampai Tanggal" />
-              <button class="btn btn-outline btn-sm" id="btn-alat-reset-tgl" title="Reset Filter Tanggal">Reset</button>
+              <button class="btn btn-outline btn-sm" id="btn-alat-reset-tgl" title="Reset Filter Periode">Reset</button>
             </div>
             <div style="display:flex; gap:8px;">
               <button class="btn btn-outline" id="btn-export-alat-filtered">Export Excel</button>
@@ -447,6 +453,105 @@
                   </tr>
                 </thead>
                 <tbody id="alat-table-body"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW: DAFTAR LAYANAN SKHPN -->
+        <section class="view-panel" id="view-layanan">
+          <div class="toolbar">
+            <div class="toolbar-filters">
+              <input type="month" class="input" id="layanan-filter-bulan" style="width:auto;" title="Filter Bulan" />
+              <select class="select" id="layanan-filter-jenis" style="width:auto;">
+                <option value="">Semua Jenis</option>
+                <option value="Regular">Regular</option>
+                <option value="0 Rupiah">0 Rupiah</option>
+              </select>
+              <select class="select" id="layanan-filter-petugas" style="width:auto;">
+                <option value="">Semua Petugas</option>
+              </select>
+              <button class="btn btn-outline btn-sm" id="btn-layanan-reset">Semua Bulan</button>
+            </div>
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+              <button class="btn btn-outline" id="btn-layanan-sync" title="Ambil jumlah layanan harian otomatis dari Database SKHPN pada bulan terpilih">Sinkron dari SKHPN</button>
+              <button class="btn btn-outline" id="btn-export-layanan-excel">Export Excel</button>
+              <button class="btn btn-primary" id="btn-export-layanan-pdf">Export PDF</button>
+            </div>
+          </div>
+
+          <!-- FORM INPUT CEPAT DAFTAR LAYANAN -->
+          <div class="card" style="margin-bottom:18px;">
+            <div class="card-header">
+              <h2 class="card-title" id="layanan-form-title">Catat Daftar Layanan SKHPN</h2>
+              <span class="badge badge-info" id="layanan-total-pill">Total Layanan: 0</span>
+            </div>
+            <div style="padding:16px 20px;">
+              <form id="form-layanan" style="display:grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap:12px; align-items:end;">
+                <input type="hidden" name="id" id="layanan-edit-id" />
+                <div class="form-group" style="margin:0;">
+                  <label class="form-label">Tanggal</label>
+                  <input type="date" class="input" name="tanggal" id="layanan-input-tgl" required />
+                </div>
+                <div class="form-group" style="margin:0;">
+                  <label class="form-label">Nama Petugas</label>
+                  <input type="text" class="input" name="nama_petugas" id="layanan-input-petugas" list="petugas-datalist" placeholder="YAZIR / YUDI / IWAN" required />
+                  <datalist id="petugas-datalist">
+                    <option value="YUDI"></option>
+                    <option value="YAZIR"></option>
+                    <option value="IWAN"></option>
+                  </datalist>
+                </div>
+                <div class="form-group" style="margin:0;">
+                  <label class="form-label">Jumlah Layanan</label>
+                  <input type="number" class="input" name="jumlah_layanan" id="layanan-input-jumlah" min="1" value="1" required />
+                </div>
+                <div class="form-group" style="margin:0;">
+                  <label class="form-label">Jenis Layanan</label>
+                  <select class="select" name="jenis_layanan" id="layanan-input-jenis">
+                    <option value="Regular">Regular</option>
+                    <option value="0 Rupiah">0 Rupiah</option>
+                  </select>
+                </div>
+                <div class="form-group" style="margin:0;">
+                  <label class="form-label">Keterangan (Opsional)</label>
+                  <input type="text" class="input" name="keterangan" id="layanan-input-ket" placeholder="Catatan..." />
+                </div>
+                <div style="display:flex; gap:8px;">
+                  <button type="submit" class="btn btn-primary" id="btn-layanan-submit">Simpan</button>
+                  <button type="button" class="btn btn-outline" id="btn-layanan-cancel" style="display:none;">Batal</button>
+                </div>
+              </form>
+            </div>
+          </div>
+
+          <!-- TABEL DAFTAR LAYANAN SKHPN -->
+          <div class="card">
+            <div class="card-header">
+              <h2 class="card-title">Tabel Daftar Layanan SKHPN</h2>
+              <span style="font-size:12px; color:var(--text-muted);">Kolom Tanda Tangan otomatis tersedia di hasil Export PDF</span>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th style="width:52px; text-align:center;">NO</th>
+                    <th>TANGGAL</th>
+                    <th>NAMA PETUGAS</th>
+                    <th style="text-align:center;">JUMLAH LAYANAN</th>
+                    <th>JENIS</th>
+                    <th>KETERANGAN</th>
+                    <th style="width:120px;">AKSI</th>
+                  </tr>
+                </thead>
+                <tbody id="layanan-table-body"></tbody>
+                <tfoot>
+                  <tr style="font-weight:700; background:var(--bg-subtle);">
+                    <td colspan="3" style="text-align:center;">JUMLAH LAYANAN</td>
+                    <td style="text-align:center; font-size:15px;" id="layanan-table-total">0</td>
+                    <td colspan="3"></td>
+                  </tr>
+                </tfoot>
               </table>
             </div>
           </div>

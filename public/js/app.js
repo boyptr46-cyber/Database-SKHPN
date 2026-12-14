@@ -7,6 +7,7 @@ const state = {
   sakitList: [],
   alatList: [],
   labList: [],
+  layananList: [],
   currentView: 'dashboard',
 };
 
@@ -23,6 +24,7 @@ const VIEW_META = {
   sakit: ['Surat Keterangan Sakit', 'Input surat istirahat sakit dengan hitung hari & terbilang otomatis'],
   alat: ['Rekap Stok Alat Tes Urine', 'Pantau penambahan, pemakaian, dan saldo persediaan alat tes urine'],
   lab: ['Pemeriksaan Laboratorium', 'Catatan pemeriksaan GDS, Kolesterol, dan Asam Urat'],
+  layanan: ['Daftar Layanan SKHPN', 'Rekap jumlah layanan harian per petugas lengkap dengan Export PDF & kolom tanda tangan'],
   laporan: ['Laporan, Export/Import Excel & PDF', 'Download laporan Triwulan 1–4 / Tahunan (Excel & PDF), impor Excel, dan pengaturan'],
 };
 
@@ -120,6 +122,7 @@ function switchView(view) {
   if (view === 'bw') loadBw();
   if (view === 'sakit') loadSakit();
   if (view === 'alat') loadAlat();
+  if (view === 'layanan') loadLayanan();
   if (view === 'lab') loadLab();
   if (view === 'laporan') loadSettings();
 }
@@ -818,10 +821,15 @@ let activeAlatJenis = '';
 function buildAlatQueryParams() {
   const params = new URLSearchParams();
   if (activeAlatJenis) params.set('jenis', activeAlatJenis);
+  const bulan = document.getElementById('alat-filter-bulan')?.value || '';
   const dari = document.getElementById('alat-filter-dari')?.value || '';
   const sampai = document.getElementById('alat-filter-sampai')?.value || '';
-  if (dari) params.set('dari', dari);
-  if (sampai) params.set('sampai', sampai);
+  if (bulan) {
+    params.set('bulan', bulan);
+  } else {
+    if (dari) params.set('dari', dari);
+    if (sampai) params.set('sampai', sampai);
+  }
   const qs = params.toString();
   return qs ? `?${qs}` : '';
 }
@@ -884,11 +892,25 @@ document.querySelectorAll('[data-alat-jenis]').forEach((btn) => {
   });
 });
 
+document.getElementById('alat-filter-bulan')?.addEventListener('change', () => {
+  if (document.getElementById('alat-filter-bulan').value) {
+    document.getElementById('alat-filter-dari').value = '';
+    document.getElementById('alat-filter-sampai').value = '';
+  }
+  loadAlat();
+});
+
 ['alat-filter-dari', 'alat-filter-sampai'].forEach((id) => {
-  document.getElementById(id)?.addEventListener('change', loadAlat);
+  document.getElementById(id)?.addEventListener('change', () => {
+    if (document.getElementById(id).value) {
+      document.getElementById('alat-filter-bulan').value = '';
+    }
+    loadAlat();
+  });
 });
 
 document.getElementById('btn-alat-reset-tgl')?.addEventListener('click', () => {
+  document.getElementById('alat-filter-bulan').value = '';
   document.getElementById('alat-filter-dari').value = '';
   document.getElementById('alat-filter-sampai').value = '';
   loadAlat();
@@ -930,6 +952,160 @@ document.getElementById('form-alat').addEventListener('submit', async (e) => {
   } catch (err) {
     toast(err.message);
   }
+});
+
+// ================= DAFTAR LAYANAN SKHPN =================
+function buildLayananQueryParams() {
+  const params = new URLSearchParams();
+  const bulan = document.getElementById('layanan-filter-bulan')?.value || '';
+  const jenis = document.getElementById('layanan-filter-jenis')?.value || '';
+  const petugas = document.getElementById('layanan-filter-petugas')?.value || '';
+  if (bulan) params.set('bulan', bulan);
+  if (jenis) params.set('jenis', jenis);
+  if (petugas) params.set('petugas', petugas);
+  const qs = params.toString();
+  return qs ? `?${qs}` : '';
+}
+
+function resetLayananForm() {
+  const f = document.getElementById('form-layanan');
+  if (!f) return;
+  f.reset();
+  document.getElementById('layanan-edit-id').value = '';
+  document.getElementById('layanan-input-tgl').value = todayISO();
+  document.getElementById('layanan-input-jumlah').value = '1';
+  document.getElementById('layanan-form-title').textContent = 'Catat Daftar Layanan SKHPN';
+  document.getElementById('btn-layanan-submit').textContent = 'Simpan';
+  document.getElementById('btn-layanan-cancel').style.display = 'none';
+}
+
+async function loadLayanan() {
+  const tglInput = document.getElementById('layanan-input-tgl');
+  if (tglInput && !tglInput.value) tglInput.value = todayISO();
+
+  const data = await api(`/api/daftar-layanan${buildLayananQueryParams()}`);
+  state.layananList = data.items || [];
+
+  const pSelect = document.getElementById('layanan-filter-petugas');
+  const currentPetugas = pSelect.value;
+  pSelect.innerHTML = '<option value="">Semua Petugas</option>' +
+    (data.petugas_list || []).map((p) => `<option value="${esc(p)}">${esc(p)}</option>`).join('');
+  pSelect.value = currentPetugas;
+
+  const dl = document.getElementById('petugas-datalist');
+  if (dl) {
+    dl.innerHTML = (data.petugas_list || []).map((p) => `<option value="${esc(p)}"></option>`).join('');
+  }
+
+  document.getElementById('layanan-total-pill').textContent = `Total Layanan: ${data.total_layanan || 0}`;
+  document.getElementById('layanan-table-total').textContent = data.total_layanan || 0;
+
+  const tbody = document.getElementById('layanan-table-body');
+  if (!state.layananList.length) {
+    tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; padding:26px; color:var(--text-muted);">Belum ada catatan Daftar Layanan SKHPN pada periode ini. Gunakan form di atas atau klik "Sinkron dari SKHPN".</td></tr>';
+    return;
+  }
+
+  tbody.innerHTML = state.layananList.map((r, idx) => `
+    <tr>
+      <td style="text-align:center;" class="mono">${idx + 1}</td>
+      <td class="cell-main">${formatDateID(r.tanggal)}</td>
+      <td style="font-weight:600;">${esc(r.nama_petugas)}</td>
+      <td style="text-align:center; font-weight:700;" class="mono">${r.jumlah_layanan}</td>
+      <td>${renderJenisBadge(r.jenis_layanan || 'Regular')}</td>
+      <td>${esc(r.keterangan || '-')}</td>
+      <td>
+        <div class="btn-group">
+          <button class="btn btn-outline btn-sm" onclick="editLayanan(${r.id})">Edit</button>
+          <button class="btn btn-danger btn-sm" onclick="deleteLayanan(${r.id})">Hapus</button>
+        </div>
+      </td>
+    </tr>
+  `).join('');
+}
+
+window.editLayanan = (id) => {
+  const item = state.layananList.find((x) => x.id === id);
+  if (!item) return;
+  document.getElementById('layanan-edit-id').value = item.id;
+  document.getElementById('layanan-input-tgl').value = item.tanggal || todayISO();
+  document.getElementById('layanan-input-petugas').value = item.nama_petugas || '';
+  document.getElementById('layanan-input-jumlah').value = item.jumlah_layanan || 1;
+  document.getElementById('layanan-input-jenis').value = item.jenis_layanan || 'Regular';
+  document.getElementById('layanan-input-ket').value = item.keterangan || '';
+  document.getElementById('layanan-form-title').textContent = 'Edit Catatan Layanan SKHPN';
+  document.getElementById('btn-layanan-submit').textContent = 'Update';
+  document.getElementById('btn-layanan-cancel').style.display = 'inline-flex';
+  document.getElementById('layanan-input-petugas').focus();
+};
+
+window.deleteLayanan = async (id) => {
+  if (!confirm('Hapus catatan daftar layanan ini?')) return;
+  await api(`/api/daftar-layanan/${id}`, { method: 'DELETE' });
+  toast('Catatan layanan dihapus');
+  loadLayanan();
+};
+
+document.getElementById('btn-layanan-cancel')?.addEventListener('click', resetLayananForm);
+
+document.getElementById('form-layanan')?.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const payload = Object.fromEntries(new FormData(e.target).entries());
+  const editId = payload.id;
+  delete payload.id;
+  try {
+    if (editId) {
+      await api(`/api/daftar-layanan/${editId}`, { method: 'PUT', body: JSON.stringify(payload) });
+      toast('Daftar layanan diperbarui');
+    } else {
+      await api('/api/daftar-layanan', { method: 'POST', body: JSON.stringify(payload) });
+      toast('Daftar layanan ditambahkan');
+    }
+    resetLayananForm();
+    loadLayanan();
+  } catch (err) {
+    toast(err.message);
+  }
+});
+
+['layanan-filter-bulan', 'layanan-filter-jenis', 'layanan-filter-petugas'].forEach((id) => {
+  document.getElementById(id)?.addEventListener('change', loadLayanan);
+});
+
+document.getElementById('btn-layanan-reset')?.addEventListener('click', () => {
+  document.getElementById('layanan-filter-bulan').value = '';
+  document.getElementById('layanan-filter-jenis').value = '';
+  document.getElementById('layanan-filter-petugas').value = '';
+  loadLayanan();
+});
+
+document.getElementById('btn-layanan-sync')?.addEventListener('click', async () => {
+  let bulan = document.getElementById('layanan-filter-bulan').value;
+  if (!bulan) {
+    bulan = todayISO().slice(0, 7);
+    document.getElementById('layanan-filter-bulan').value = bulan;
+  }
+  const petugas = prompt(`Sinkronkan jumlah layanan harian dari Database SKHPN untuk bulan ${bulan}.\nMasukkan Nama Petugas default:`, 'YUDI');
+  if (!petugas) return;
+  const jenis = document.getElementById('layanan-filter-jenis').value;
+  try {
+    const res = await api('/api/daftar-layanan/sync-skhpn', {
+      method: 'POST',
+      body: JSON.stringify({ bulan, nama_petugas: petugas, jenis }),
+    });
+    toast(`Sinkron selesai: ${res.inserted} tanggal baru ditambahkan`);
+    loadLayanan();
+  } catch (err) {
+    toast(err.message);
+  }
+});
+
+document.getElementById('btn-export-layanan-pdf')?.addEventListener('click', () => {
+  window.location.href = `/api/export/daftar-layanan/pdf${buildLayananQueryParams()}`;
+});
+
+document.getElementById('btn-export-layanan-excel')?.addEventListener('click', () => {
+  window.location.href = `/api/export/daftar-layanan${buildLayananQueryParams()}`;
 });
 
 // ================= PEMERIKSAAN LAB =================
