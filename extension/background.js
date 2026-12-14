@@ -1,12 +1,17 @@
-const DEFAULT_SERVER = 'http://localhost:3000';
+const DEFAULT_SERVER = 'http://localhost:8884';
 
 async function getConfig() {
   const cfg = await chrome.storage.local.get({
     serverUrl: DEFAULT_SERVER,
     downloadLocal: false,
   });
+  let url = (cfg.serverUrl || DEFAULT_SERVER).replace(/\/+$/, '');
+  if (url === 'http://localhost:3000' || url === 'http://127.0.0.1:3000') {
+    url = DEFAULT_SERVER;
+    await chrome.storage.local.set({ serverUrl: DEFAULT_SERVER });
+  }
   return {
-    serverUrl: (cfg.serverUrl || DEFAULT_SERVER).replace(/\/+$/, ''),
+    serverUrl: url,
     downloadLocal: cfg.downloadLocal === true,
   };
 }

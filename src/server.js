@@ -9,7 +9,7 @@ const db = require('./db');
 const { importExcelFile, BULAN_ID, getBulanFromISO } = require('./importer');
 
 const app = express();
-const PORT = process.env.PORT || 3000;
+const PORT = process.env.PORT || 8884;
 
 app.use((req, res, next) => {
   const origin = req.headers.origin || '';

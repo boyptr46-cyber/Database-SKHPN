@@ -19,7 +19,7 @@ Aplikasi web berbasis **Node.js + Express + SQLite** untuk pengelolaan database,
 
 1. Pastikan **Node.js** (v18 atau lebih baru) sudah terpasang.
 2. **Mode Tersembunyi (Tanpa Jendela CMD Hitam — Rekomendasi)**:
-   - Klik ganda **`Jalankan_SIM-SKHPN.vbs`** (otomatis menjalankan server di latar belakang & langsung membuka `http://localhost:3000` di browser).
+   - Klik ganda **`Jalankan_SIM-SKHPN.vbs`** (otomatis menjalankan server di latar belakang & langsung membuka `http://localhost:8884` di browser).
    - Untuk mematikan server latar belakang, klik ganda **`Hentikan_SIM-SKHPN.bat`**.
 3. **Mode CMD Biasa (untuk melihat log)**:
    - Klik ganda **`run.bat`** (otomatis `npm install` jika belum ada, menjalankan server, lalu membuka browser).

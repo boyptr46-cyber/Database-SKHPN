@@ -16,17 +16,22 @@ async function checkServer() {
 
 async function init() {
   const cfg = await chrome.storage.local.get({
-    serverUrl: 'http://localhost:3000',
+    serverUrl: 'http://localhost:8884',
     downloadLocal: false,
   });
-  urlInput.value = cfg.serverUrl;
+  let url = cfg.serverUrl || 'http://localhost:8884';
+  if (url === 'http://localhost:3000' || url === 'http://127.0.0.1:3000') {
+    url = 'http://localhost:8884';
+    await chrome.storage.local.set({ serverUrl: url });
+  }
+  urlInput.value = url;
   dlCheck.checked = cfg.downloadLocal === true;
   checkServer();
 }
 
 document.getElementById('btn-save-cfg').addEventListener('click', async () => {
   await chrome.storage.local.set({
-    serverUrl: urlInput.value.trim() || 'http://localhost:3000',
+    serverUrl: urlInput.value.trim() || 'http://localhost:8884',
     downloadLocal: dlCheck.checked,
   });
   msgEl.textContent = 'Pengaturan disimpan.';

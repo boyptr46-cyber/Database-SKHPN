@@ -9,7 +9,7 @@ echo ========================================================
 echo   SIM-SKHPN Klinik Pratama BNNK Ciamis
 echo ========================================================
 
-for /f "tokens=5" %%a in ('netstat -aon ^| findstr ":3000 " ^| findstr LISTENING 2^>nul') do (
+for /f "tokens=5" %%a in ('netstat -aon ^| findstr ":8884 " ^| findstr LISTENING 2^>nul') do (
     echo [INFO] Menghentikan server lama - PID %%a...
     taskkill /F /PID %%a >nul 2>nul
 )
@@ -37,8 +37,8 @@ goto start_app
 
 :start_app
 echo.
-echo [OK] Menjalankan SIM-SKHPN di http://localhost:3000 ...
-start "" cmd /c "timeout /t 2 /nobreak >nul && start http://localhost:3000"
+echo [OK] Menjalankan SIM-SKHPN di http://localhost:8884 ...
+start "" cmd /c "timeout /t 2 /nobreak >nul && start http://localhost:8884"
 node src\server.js
 echo.
 echo [INFO] Server berhenti. Tekan tombol apa saja untuk menutup...

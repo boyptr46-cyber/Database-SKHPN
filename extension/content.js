@@ -144,7 +144,7 @@
     showNotice(`Mengirim data ${payload.nama} ke SIM-SKHPN...`);
     const syncRes = await chrome.runtime.sendMessage({ type: 'SYNC_SKHPN', payload });
     if (!syncRes || !syncRes.ok) {
-      const errMsg = syncRes?.error || 'Server SIM-SKHPN (localhost:3000) tidak merespons';
+      const errMsg = syncRes?.error || 'Server SIM-SKHPN (localhost:8884) tidak merespons';
       showNotice(`Gagal: ${errMsg}`, true);
       return { ok: false, error: errMsg };
     }

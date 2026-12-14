@@ -4,7 +4,7 @@ Extension ini mengambil seluruh data **Detail Permohonan SKHPN** + mendownload &
 
 ## Langkah Instalasi (Microsoft Edge / Google Chrome)
 
-1. Pastikan aplikasi Node.js **SIM-SKHPN** sedang berjalan (`npm start` → `http://localhost:3000`).
+1. Pastikan aplikasi Node.js **SIM-SKHPN** sedang berjalan (`npm start` → `http://localhost:8884`).
 2. Buka browser **Microsoft Edge** lalu ketik di address bar:
    - Edge: `edge://extensions`
    - Chrome: `chrome://extensions`

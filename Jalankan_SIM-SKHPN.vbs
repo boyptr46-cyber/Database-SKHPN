@@ -17,8 +17,8 @@ If Not fso.FolderExists(appDir & "\node_modules") Then
   shell.Run cmdInstall, 1, True
 End If
 
-' Cek apakah server sudah berjalan di port 3000
-isRunning = (shell.Run("cmd /c netstat -ano | findstr "":3000 "" | findstr LISTENING >nul 2>nul", 0, True) = 0)
+' Cek apakah server sudah berjalan di port 8884
+isRunning = (shell.Run("cmd /c netstat -ano | findstr "":8884 "" | findstr LISTENING >nul 2>nul", 0, True) = 0)
 
 If Not isRunning Then
   ' Jalankan server Node.js secara tersembunyi (0 = Hidden CMD)
@@ -28,4 +28,4 @@ If Not isRunning Then
 End If
 
 ' Buka aplikasi di browser default
-shell.Run "http://localhost:3000", 1, False
+shell.Run "http://localhost:8884", 1, False
