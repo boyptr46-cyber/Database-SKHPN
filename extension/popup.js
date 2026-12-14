@@ -17,10 +17,10 @@ async function checkServer() {
 async function init() {
   const cfg = await chrome.storage.local.get({
     serverUrl: 'http://localhost:3000',
-    downloadLocal: true,
+    downloadLocal: false,
   });
   urlInput.value = cfg.serverUrl;
-  dlCheck.checked = cfg.downloadLocal !== false;
+  dlCheck.checked = cfg.downloadLocal === true;
   checkServer();
 }
 
@@ -39,11 +39,12 @@ document.getElementById('btn-sync-now').addEventListener('click', async () => {
     msgEl.textContent = 'Buka halaman Detail Permohonan SKHPN di boss.bnn.go.id terlebih dahulu.';
     return;
   }
-  msgEl.textContent = 'Sedang mengambil data & arsip...';
+  msgEl.textContent = 'Sedang mengambil data & menyimpan ke Arsip_SKHPN...';
   try {
     const res = await chrome.tabs.sendMessage(tab.id, { type: 'TRIGGER_SYNC_FROM_POPUP', includeArsip: true });
     if (res && res.ok) {
-      msgEl.textContent = `✓ Berhasil! ${res.record.nama} (${res.arsipOk}/${res.totalDocs} arsip).`;
+      const fld = res.savedFolder ? ` → Arsip_SKHPN\\${res.savedFolder}` : '';
+      msgEl.textContent = `✓ Berhasil! ${res.record.nama} (${res.arsipOk}/${res.totalDocs} arsip${fld}).`;
     } else {
       msgEl.textContent = 'Gagal: ' + (res?.error || 'Periksa halaman BOSS BNN & server.');
     }

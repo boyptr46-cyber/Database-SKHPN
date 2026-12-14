@@ -3,11 +3,11 @@ const DEFAULT_SERVER = 'http://localhost:3000';
 async function getConfig() {
   const cfg = await chrome.storage.local.get({
     serverUrl: DEFAULT_SERVER,
-    downloadLocal: true,
+    downloadLocal: false,
   });
   return {
     serverUrl: (cfg.serverUrl || DEFAULT_SERVER).replace(/\/+$/, ''),
-    downloadLocal: cfg.downloadLocal !== false,
+    downloadLocal: cfg.downloadLocal === true,
   };
 }
 

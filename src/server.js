@@ -33,7 +33,7 @@ app.use(express.static(path.join(__dirname, '..', 'public')));
 
 const uploadDir = path.join(__dirname, '..', 'uploads');
 if (!fs.existsSync(uploadDir)) fs.mkdirSync(uploadDir, { recursive: true });
-const arsipDir = path.join(__dirname, '..', 'data', 'arsip');
+const arsipDir = path.join(__dirname, '..', 'Arsip_SKHPN');
 if (!fs.existsSync(arsipDir)) fs.mkdirSync(arsipDir, { recursive: true });
 const upload = multer({ dest: uploadDir });
 
@@ -418,15 +418,21 @@ app.get('/api/skhpn/:id/arsip', (req, res) => {
   res.json(rows);
 });
 
+function sanitizeWinName(s) {
+  return String(s || 'file').replace(/[<>:"/\\|?*\x00-\x1F]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80) || 'file';
+}
+
 app.post('/api/skhpn/:id/arsip', upload.single('file'), (req, res) => {
   const skhpn = db.prepare('SELECT * FROM skhpn WHERE id = ?').get(req.params.id);
   if (!skhpn) return res.status(404).json({ error: 'Data SKHPN tidak ditemukan' });
 
-  const folderName = sanitizeFileSegment(`${skhpn.nomor_registrasi || skhpn.id}_${skhpn.nama}`);
+  const noUrutPad = String(skhpn.no_urut || skhpn.id).padStart(3, '0');
+  const safeNama = sanitizeWinName(skhpn.nama);
+  const folderName = `${noUrutPad} - ${safeNama}`;
   const targetDir = path.join(arsipDir, folderName);
   if (!fs.existsSync(targetDir)) fs.mkdirSync(targetDir, { recursive: true });
 
-  let jenisDok = String(req.body.jenis_dokumen || 'Dokumen Pendukung').trim();
+  let jenisDok = sanitizeWinName(req.body.jenis_dokumen || 'Dokumen Pendukung');
   let namaFile = '';
   let mimeType = '';
   let finalPath = '';
@@ -434,7 +440,7 @@ app.post('/api/skhpn/:id/arsip', upload.single('file'), (req, res) => {
 
   if (req.file) {
     const ext = path.extname(req.file.originalname) || '.pdf';
-    namaFile = sanitizeFileSegment(req.body.nama_file || `${jenisDok}${ext}`);
+    namaFile = `${jenisDok} - ${safeNama}${ext.toLowerCase()}`;
     mimeType = req.file.mimetype || 'application/octet-stream';
     finalPath = path.join(targetDir, namaFile);
     fs.renameSync(req.file.path, finalPath);
@@ -442,10 +448,10 @@ app.post('/api/skhpn/:id/arsip', upload.single('file'), (req, res) => {
     const raw = String(req.body.base64);
     const base64Data = raw.includes(',') ? raw.split(',')[1] : raw;
     mimeType = req.body.mime_type || 'application/pdf';
-    const extFromMime = mimeType.includes('jpeg') || mimeType.includes('jpg') ? '.jpg'
-      : mimeType.includes('png') ? '.png' : '.pdf';
-    namaFile = sanitizeFileSegment(req.body.nama_file || `${jenisDok}${extFromMime}`);
-    if (!path.extname(namaFile)) namaFile += extFromMime;
+    const origExt = req.body.nama_file ? path.extname(String(req.body.nama_file)).toLowerCase() : '';
+    const extFromMime = origExt || (mimeType.includes('jpeg') || mimeType.includes('jpg') ? '.jpg'
+      : mimeType.includes('png') ? '.png' : '.pdf');
+    namaFile = `${jenisDok} - ${safeNama}${extFromMime}`;
     finalPath = path.join(targetDir, namaFile);
     fs.writeFileSync(finalPath, Buffer.from(base64Data, 'base64'));
   } else {
@@ -457,7 +463,8 @@ app.post('/api/skhpn/:id/arsip', upload.single('file'), (req, res) => {
   if (prev) {
     db.prepare('UPDATE skhpn_arsip SET nama_file=?, file_path=?, mime_type=?, source_url=? WHERE id=?')
       .run(namaFile, finalPath, mimeType, sourceUrl, prev.id);
-    return res.json(db.prepare('SELECT id, skhpn_id, jenis_dokumen, nama_file, mime_type, source_url, created_at FROM skhpn_arsip WHERE id = ?').get(prev.id));
+    const row = db.prepare('SELECT id, skhpn_id, jenis_dokumen, nama_file, mime_type, source_url, created_at FROM skhpn_arsip WHERE id = ?').get(prev.id);
+    return res.json({ ...row, folder_name: folderName });
   }
 
   const info = db.prepare(`
@@ -465,7 +472,8 @@ app.post('/api/skhpn/:id/arsip', upload.single('file'), (req, res) => {
     VALUES (?, ?, ?, ?, ?, ?)
   `).run(skhpn.id, jenisDok, namaFile, finalPath, mimeType, sourceUrl);
 
-  res.status(201).json(db.prepare('SELECT id, skhpn_id, jenis_dokumen, nama_file, mime_type, source_url, created_at FROM skhpn_arsip WHERE id = ?').get(info.lastInsertRowid));
+  const row = db.prepare('SELECT id, skhpn_id, jenis_dokumen, nama_file, mime_type, source_url, created_at FROM skhpn_arsip WHERE id = ?').get(info.lastInsertRowid);
+  res.status(201).json({ ...row, folder_name: folderName });
 });
 
 app.get('/api/arsip/:arsipId/file', (req, res) => {

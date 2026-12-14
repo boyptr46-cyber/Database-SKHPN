@@ -153,13 +153,14 @@
     const statusLabel = syncRes.data.status === 'updated' ? 'diperbarui' : 'disimpan';
 
     let arsipOk = 0;
+    let savedFolder = '';
     const docs = includeArsip ? extractDocumentLinks() : [];
 
     if (includeArsip && docs.length > 0) {
-      showNotice(`Data ${statusLabel}! Mengambil ${docs.length} dokumen arsip...`);
+      showNotice(`Data ${statusLabel}! Menyimpan ${docs.length} dokumen ke folder Arsip_SKHPN...`);
       for (const d of docs) {
         try {
-          // 1. Download ke folder lokal PC (Downloads/Arsip_SKHPN/Nama_NoReg/...)
+          // 1. Opsional: salin ke Downloads PC jika dicentang di popup
           await chrome.runtime.sendMessage({
             type: 'DOWNLOAD_LOCAL_ARSIP',
             url: d.url,
@@ -168,7 +169,7 @@
             nama_file: d.nama_file,
           });
 
-          // 2. Fetch blob dengan sesi login BOSS BNN lalu upload ke server SIM-SKHPN
+          // 2. Fetch blob dengan sesi login BOSS BNN lalu simpan ke <folder run.bat>/Arsip_SKHPN/001 - Nama/
           const resp = await fetch(d.url, { credentials: 'include' });
           if (resp.ok) {
             const blob = await resp.blob();
@@ -184,18 +185,22 @@
                 source_url: d.url,
               },
             });
-            if (up && up.ok) arsipOk++;
+            if (up && up.ok) {
+              arsipOk++;
+              if (up.data && up.data.folder_name) savedFolder = up.data.folder_name;
+            }
           }
         } catch (_) {}
       }
     }
 
+    const folderInfo = savedFolder ? ` → Arsip_SKHPN\\${savedFolder}` : '';
     const finalMsg = includeArsip
-      ? `✓ ${payload.nama} (${record.jenis_pemohon}) ${statusLabel}! Arsip tersimpan: ${arsipOk}/${docs.length} dokumen.`
+      ? `✓ ${payload.nama} (${record.jenis_pemohon}) ${statusLabel}! Arsip: ${arsipOk}/${docs.length} file${folderInfo}`
       : `✓ ${payload.nama} (${record.jenis_pemohon}) berhasil ${statusLabel} ke SIM-SKHPN!`;
 
     showNotice(finalMsg, false);
-    return { ok: true, record, arsipOk, totalDocs: docs.length };
+    return { ok: true, record, arsipOk, totalDocs: docs.length, savedFolder };
   }
 
   // Floating Action Bar

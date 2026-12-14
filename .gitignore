@@ -3,6 +3,7 @@ data/*.db
 data/*.db-wal
 data/*.db-shm
 data/arsip/
+Arsip_SKHPN/
 uploads/*
 !uploads/.gitkeep
 *.xlsm
