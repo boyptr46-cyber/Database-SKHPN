@@ -182,6 +182,7 @@ const defaultSettings = {
   dokter_nip: 'NIP. 199112122024211002',
   target_tahunan: '150',
   kode_skhpn: '3200-3207',
+  arsip_dir: '',
 };
 
 const insertSetting = db.prepare('INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)');

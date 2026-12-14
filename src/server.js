@@ -422,15 +422,60 @@ function sanitizeWinName(s) {
   return String(s || 'file').replace(/[<>:"/\\|?*\x00-\x1F]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80) || 'file';
 }
 
+function getActiveArsipDir() {
+  const s = getSettingsMap();
+  const custom = String(s.arsip_dir || '').trim();
+  if (custom) {
+    const resolved = path.resolve(custom);
+    if (!fs.existsSync(resolved)) fs.mkdirSync(resolved, { recursive: true });
+    return resolved;
+  }
+  // Jika ada folder Arsip_SKHPN sejajar dengan folder aplikasi (misal E:\SKHPN 2027\Arsip_SKHPN), gunakan otomatis
+  const siblingDir = path.join(__dirname, '..', '..', 'Arsip_SKHPN');
+  if (fs.existsSync(siblingDir)) {
+    return siblingDir;
+  }
+  if (!fs.existsSync(arsipDir)) fs.mkdirSync(arsipDir, { recursive: true });
+  return arsipDir;
+}
+
+function resolveApplicantArchiveFolder(skhpn, baseDir) {
+  const safeNama = sanitizeWinName(skhpn.nama);
+
+  // 1. Jika pemohon ini sudah punya file arsip yang foldernya masih ada di baseDir, gunakan folder yang sama
+  const existingArsip = db.prepare('SELECT file_path FROM skhpn_arsip WHERE skhpn_id = ? ORDER BY id ASC LIMIT 1').get(skhpn.id);
+  if (existingArsip && existingArsip.file_path) {
+    const existingFolder = path.dirname(existingArsip.file_path);
+    if (fs.existsSync(existingFolder) && path.resolve(path.dirname(existingFolder)) === path.resolve(baseDir)) {
+      return { folderName: path.basename(existingFolder), targetDir: existingFolder, safeNama };
+    }
+  }
+
+  // 2. Scan folder di baseDir untuk mencari nomor terkecil yang belum terpakai (mulai dari 001)
+  const usedNums = new Set();
+  if (fs.existsSync(baseDir)) {
+    for (const entry of fs.readdirSync(baseDir, { withFileTypes: true })) {
+      if (!entry.isDirectory()) continue;
+      const m = entry.name.match(/^(\d{1,5})\s*[-_\s]/);
+      if (m) usedNums.add(parseInt(m[1], 10));
+    }
+  }
+
+  let nextNum = 1;
+  while (usedNums.has(nextNum)) nextNum++;
+
+  const folderName = `${String(nextNum).padStart(3, '0')} - ${safeNama}`;
+  const targetDir = path.join(baseDir, folderName);
+  if (!fs.existsSync(targetDir)) fs.mkdirSync(targetDir, { recursive: true });
+  return { folderName, targetDir, safeNama };
+}
+
 app.post('/api/skhpn/:id/arsip', upload.single('file'), (req, res) => {
   const skhpn = db.prepare('SELECT * FROM skhpn WHERE id = ?').get(req.params.id);
   if (!skhpn) return res.status(404).json({ error: 'Data SKHPN tidak ditemukan' });
 
-  const noUrutPad = String(skhpn.no_urut || skhpn.id).padStart(3, '0');
-  const safeNama = sanitizeWinName(skhpn.nama);
-  const folderName = `${noUrutPad} - ${safeNama}`;
-  const targetDir = path.join(arsipDir, folderName);
-  if (!fs.existsSync(targetDir)) fs.mkdirSync(targetDir, { recursive: true });
+  const activeBaseDir = getActiveArsipDir();
+  const { folderName, targetDir, safeNama } = resolveApplicantArchiveFolder(skhpn, activeBaseDir);
 
   let jenisDok = sanitizeWinName(req.body.jenis_dokumen || 'Dokumen Pendukung');
   let namaFile = '';
@@ -464,7 +509,7 @@ app.post('/api/skhpn/:id/arsip', upload.single('file'), (req, res) => {
     db.prepare('UPDATE skhpn_arsip SET nama_file=?, file_path=?, mime_type=?, source_url=? WHERE id=?')
       .run(namaFile, finalPath, mimeType, sourceUrl, prev.id);
     const row = db.prepare('SELECT id, skhpn_id, jenis_dokumen, nama_file, mime_type, source_url, created_at FROM skhpn_arsip WHERE id = ?').get(prev.id);
-    return res.json({ ...row, folder_name: folderName });
+    return res.json({ ...row, folder_name: folderName, arsip_base_dir: activeBaseDir });
   }
 
   const info = db.prepare(`
@@ -473,7 +518,7 @@ app.post('/api/skhpn/:id/arsip', upload.single('file'), (req, res) => {
   `).run(skhpn.id, jenisDok, namaFile, finalPath, mimeType, sourceUrl);
 
   const row = db.prepare('SELECT id, skhpn_id, jenis_dokumen, nama_file, mime_type, source_url, created_at FROM skhpn_arsip WHERE id = ?').get(info.lastInsertRowid);
-  res.status(201).json({ ...row, folder_name: folderName });
+  res.status(201).json({ ...row, folder_name: folderName, arsip_base_dir: activeBaseDir });
 });
 
 app.get('/api/arsip/:arsipId/file', (req, res) => {
