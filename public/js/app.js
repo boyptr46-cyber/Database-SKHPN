@@ -444,6 +444,7 @@ async function loadSehat() {
       <td>${esc(r.keperluan || '-')}</td>
       <td class="actions-cell">
         <button class="btn btn-accent btn-sm" onclick="printSuratSehat(${r.id})">Lihat Sehat</button>
+        <button class="btn btn-outline btn-sm" onclick="cloneSehat(${r.id})" title="Buat surat baru dengan identitas pasien ini">Clone</button>
         <button class="btn btn-outline btn-sm" onclick="editSehat(${r.id})">Edit</button>
         <button class="btn btn-danger btn-sm" onclick="deleteSehat(${r.id})">Hapus</button>
       </td>
@@ -466,6 +467,29 @@ document.getElementById('btn-add-sehat').addEventListener('click', async () => {
     form.elements.nomor_surat.value = next.nomor_surat;
   } catch (_) {}
 });
+
+window.cloneSehat = async (id) => {
+  const r = state.sehatList.find((x) => x.id === id);
+  if (!r) return;
+  const form = document.getElementById('form-sehat');
+  form.reset();
+  form.elements.id.value = '';
+  const tgl = todayISO();
+  form.elements.tanggal.value = tgl;
+  form.elements.nama.value = r.nama || '';
+  form.elements.tempat_tanggal_lahir.value = r.tempat_tanggal_lahir || '';
+  form.elements.umur.value = r.umur || '';
+  form.elements.alamat.value = r.alamat || '';
+  form.elements.pekerjaan.value = r.pekerjaan || '';
+  form.elements.status_sehat.value = 'SEHAT';
+  document.getElementById('modal-sehat-title').textContent = `Clone Surat Sehat — ${r.nama}`;
+  openModal('modal-sehat');
+  try {
+    const next = await api(`/api/surat-sehat/next-number?tanggal=${tgl}`);
+    form.elements.nomor_surat.value = next.nomor_surat;
+  } catch (_) {}
+  toast('Identitas pasien disalin! Tinggal isi tanda vital & keperluan hari ini.');
+};
 
 window.editSehat = (id) => {
   const r = state.sehatList.find((x) => x.id === id);
@@ -536,6 +560,7 @@ async function loadBw() {
       <td><span class="badge ${String(r.status_buta_warna || '').includes('TIDAK') ? 'badge-ok' : 'badge-warn'}">${esc(r.status_buta_warna || 'TIDAK BUTA WARNA')}</span></td>
       <td class="actions-cell">
         <button class="btn btn-primary btn-sm" onclick="printButaWarna(${r.id})">Lihat BW</button>
+        <button class="btn btn-outline btn-sm" onclick="cloneBw(${r.id})" title="Buat surat baru dengan identitas pasien ini">Clone</button>
         <button class="btn btn-outline btn-sm" onclick="editBw(${r.id})">Edit</button>
         <button class="btn btn-danger btn-sm" onclick="deleteBw(${r.id})">Hapus</button>
       </td>
@@ -558,6 +583,29 @@ document.getElementById('btn-add-bw').addEventListener('click', async () => {
     form.elements.nomor_surat.value = next.nomor_surat;
   } catch (_) {}
 });
+
+window.cloneBw = async (id) => {
+  const r = state.bwList.find((x) => x.id === id);
+  if (!r) return;
+  const form = document.getElementById('form-bw');
+  form.reset();
+  form.elements.id.value = '';
+  const tgl = todayISO();
+  form.elements.tanggal.value = tgl;
+  form.elements.nama.value = r.nama || '';
+  form.elements.tempat_tanggal_lahir.value = r.tempat_tanggal_lahir || '';
+  form.elements.umur.value = r.umur || '';
+  form.elements.alamat.value = r.alamat || '';
+  form.elements.pekerjaan.value = r.pekerjaan || '';
+  form.elements.status_buta_warna.value = r.status_buta_warna || 'TIDAK BUTA WARNA';
+  document.getElementById('modal-bw-title').textContent = `Clone Surat Buta Warna — ${r.nama}`;
+  openModal('modal-bw');
+  try {
+    const next = await api(`/api/surat-buta-warna/next-number?tanggal=${tgl}`);
+    form.elements.nomor_surat.value = next.nomor_surat;
+  } catch (_) {}
+  toast('Identitas pasien disalin! Tinggal isi keperluan & simpan.');
+};
 
 window.editBw = (id) => {
   const r = state.bwList.find((x) => x.id === id);
@@ -622,6 +670,7 @@ async function loadSakit() {
       <td><span class="badge badge-warn">${r.lama_hari} (${esc(r.terbilang)}) Hari</span></td>
       <td class="actions-cell">
         <button class="btn btn-accent btn-sm" onclick="printSuratSakit(${r.id})">Lihat Sakit</button>
+        <button class="btn btn-outline btn-sm" onclick="cloneSakit(${r.id})" title="Buat surat sakit baru dengan identitas pasien ini">Clone</button>
         <button class="btn btn-outline btn-sm" onclick="editSakit(${r.id})">Edit</button>
         <button class="btn btn-danger btn-sm" onclick="deleteSakit(${r.id})">Hapus</button>
       </td>
@@ -665,6 +714,31 @@ document.getElementById('btn-add-sakit').addEventListener('click', async () => {
     form.elements.nomor_surat.value = next.nomor_surat;
   } catch (_) {}
 });
+
+window.cloneSakit = async (id) => {
+  const r = state.sakitList.find((x) => x.id === id);
+  if (!r) return;
+  const form = document.getElementById('form-sakit');
+  form.reset();
+  form.elements.id.value = '';
+  const tgl = todayISO();
+  form.elements.nama.value = r.nama || '';
+  form.elements.tempat_tanggal_lahir.value = r.tempat_tanggal_lahir || '';
+  form.elements.umur.value = r.umur || '';
+  form.elements.alamat.value = r.alamat || '';
+  form.elements.pekerjaan.value = r.pekerjaan || '';
+  form.elements.tanggal_mulai.value = tgl;
+  form.elements.tanggal_sampai.value = tgl;
+  form.elements.lama_hari.value = 1;
+  form.elements.terbilang.value = 'Satu';
+  document.getElementById('modal-sakit-title').textContent = `Clone Surat Sakit — ${r.nama}`;
+  openModal('modal-sakit');
+  try {
+    const next = await api(`/api/surat-sakit/next-number?tanggal=${tgl}`);
+    form.elements.nomor_surat.value = next.nomor_surat;
+  } catch (_) {}
+  toast('Identitas pasien disalin! Tinggal isi diagnosa & tanggal istirahat.');
+};
 
 window.editSakit = (id) => {
   const r = state.sakitList.find((x) => x.id === id);

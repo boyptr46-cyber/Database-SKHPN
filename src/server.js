@@ -1088,7 +1088,7 @@ app.get('/api/pdf/:docType/:id', (req, res) => {
   res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
   res.setHeader('Content-Type', 'application/pdf');
 
-  const doc = new PDFDocument({ size: pageSize, margin: 36 });
+  const doc = new PDFDocument({ size: pageSize, margin: 0 });
   doc.pipe(res);
 
   const W = doc.page.width;
@@ -1205,10 +1205,10 @@ app.get('/api/pdf/:docType/:id', (req, res) => {
   }
 
   function drawBottomFooter() {
-    const fy = H - framePad - 20;
+    const fy = H - framePad - 18;
     doc.lineWidth(0.5).strokeColor(BORDER).moveTo(innerX, fy - 6).lineTo(innerX + innerW, fy - 6).stroke();
     doc.font('Helvetica').fontSize(7.5).fillColor(MUTED)
-      .text(`${s.nama_instansi || 'Klinik Pratama BNNK Ciamis'}  •  Dokumen Resmi Pemeriksaan Kesehatan (${paper})`, innerX, fy, { width: innerW, align: 'center' });
+      .text(`${s.nama_instansi || 'Klinik Pratama BNNK Ciamis'}  •  Dokumen Resmi Pemeriksaan Kesehatan (${paper})`, innerX, fy, { width: innerW, align: 'center', lineBreak: false });
   }
 
   if (docType === 'surat-sehat') {
