@@ -1,0 +1,55 @@
+const urlInput = document.getElementById('server-url');
+const dlCheck = document.getElementById('download-local');
+const statusEl = document.getElementById('server-status');
+const msgEl = document.getElementById('popup-msg');
+
+async function checkServer() {
+  const res = await chrome.runtime.sendMessage({ type: 'PING_SERVER' });
+  if (res && res.ok) {
+    statusEl.className = 'status ok';
+    statusEl.textContent = `● Terhubung (${res.serverUrl})`;
+  } else {
+    statusEl.className = 'status err';
+    statusEl.textContent = '● Server SIM-SKHPN belum aktif';
+  }
+}
+
+async function init() {
+  const cfg = await chrome.storage.local.get({
+    serverUrl: 'http://localhost:3000',
+    downloadLocal: true,
+  });
+  urlInput.value = cfg.serverUrl;
+  dlCheck.checked = cfg.downloadLocal !== false;
+  checkServer();
+}
+
+document.getElementById('btn-save-cfg').addEventListener('click', async () => {
+  await chrome.storage.local.set({
+    serverUrl: urlInput.value.trim() || 'http://localhost:3000',
+    downloadLocal: dlCheck.checked,
+  });
+  msgEl.textContent = 'Pengaturan disimpan.';
+  checkServer();
+});
+
+document.getElementById('btn-sync-now').addEventListener('click', async () => {
+  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+  if (!tab || !tab.url || !tab.url.includes('boss.bnn.go.id/admin_skhpn/detail_permohonan_skhpn')) {
+    msgEl.textContent = 'Buka halaman Detail Permohonan SKHPN di boss.bnn.go.id terlebih dahulu.';
+    return;
+  }
+  msgEl.textContent = 'Sedang mengambil data & arsip...';
+  try {
+    const res = await chrome.tabs.sendMessage(tab.id, { type: 'TRIGGER_SYNC_FROM_POPUP', includeArsip: true });
+    if (res && res.ok) {
+      msgEl.textContent = `✓ Berhasil! ${res.record.nama} (${res.arsipOk}/${res.totalDocs} arsip).`;
+    } else {
+      msgEl.textContent = 'Gagal: ' + (res?.error || 'Periksa halaman BOSS BNN & server.');
+    }
+  } catch (err) {
+    msgEl.textContent = 'Refresh halaman BOSS BNN lalu coba lagi.';
+  }
+});
+
+init();

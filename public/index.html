@@ -1,0 +1,1065 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="executive">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SIM-SKHPN | Klinik Pratama BNNK Ciamis</title>
+  <link rel="icon" type="image/png" href="/assets/logo-bnn.png" />
+  <meta name="description" content="Sistem Database, Penginputan, Pelaporan & Cetak SKHPN, Surat Sehat, Buta Warna, dan Surat Sakit - Klinik Pratama BNNK Ciamis" />
+  <link rel="stylesheet" href="/css/style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- SIDEBAR -->
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-brand">
+        <div class="brand-logos">
+          <img src="/assets/logo-bnn.png" alt="Logo BNNK Ciamis" />
+          <img src="/assets/logo-klinik.png" alt="Logo Klinik Pratama" />
+        </div>
+        <div>
+          <div class="brand-title">SIM-SKHPN</div>
+          <div class="brand-sub">Klinik Pratama BNNK Ciamis</div>
+        </div>
+      </div>
+
+      <nav class="sidebar-nav" aria-label="Menu Utama">
+        <div class="nav-section-label">Ringkasan</div>
+        <button class="nav-item active" data-view="dashboard" id="nav-dashboard">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>
+          <span>Dashboard</span>
+        </button>
+
+        <div class="nav-section-label">Layanan &amp; Surat</div>
+        <button class="nav-item" data-view="skhpn" id="nav-skhpn">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><path d="m9 15 2 2 4-4"/></svg>
+          <span>Database SKHPN</span>
+          <span class="nav-badge" id="badge-skhpn">0</span>
+        </button>
+
+        <button class="nav-item" data-view="sehat" id="nav-sehat">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
+          <span>Surat Sehat</span>
+          <span class="nav-badge" id="badge-sehat">0</span>
+        </button>
+
+        <button class="nav-item" data-view="bw" id="nav-bw">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+          <span>Surat Buta Warna</span>
+          <span class="nav-badge" id="badge-bw">0</span>
+        </button>
+
+        <button class="nav-item" data-view="sakit" id="nav-sakit">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg>
+          <span>Surat Sakit</span>
+          <span class="nav-badge" id="badge-sakit">0</span>
+        </button>
+
+        <div class="nav-section-label">Inventaris &amp; Lab</div>
+        <button class="nav-item" data-view="alat" id="nav-alat">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 2v7.31"/><path d="M14 9.3V1.99"/><path d="M8.5 2h7"/><path d="M14 9.3a6.5 6.5 0 1 1-4 0"/></svg>
+          <span>Stok Alat Urine</span>
+          <span class="nav-badge" id="badge-alat">0</span>
+        </button>
+
+        <button class="nav-item" data-view="lab" id="nav-lab">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 3h6"/><path d="M10 9h4"/><path d="M7 21h10a2 2 0 0 0 1.7-3.05L14 10V3h-4v7l-4.7 7.95A2 2 0 0 0 7 21Z"/></svg>
+          <span>Pemeriksaan Lab</span>
+          <span class="nav-badge" id="badge-lab">0</span>
+        </button>
+
+        <div class="nav-section-label">Administrasi</div>
+        <button class="nav-item" data-view="laporan" id="nav-laporan">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          <span>Laporan &amp; Excel</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div style="font-weight:600; color:var(--sidebar-text-strong);">BNN Kabupaten Ciamis</div>
+        <div>Jl. Mr. Iwa Kusumasumantri Blok 12</div>
+      </div>
+    </aside>
+
+    <!-- MAIN -->
+    <div class="main-content">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button class="mobile-menu-btn" id="mobile-menu-btn" aria-label="Menu">☰</button>
+          <div>
+            <h1 class="page-title" id="topbar-title">Dashboard Layanan SKHPN</h1>
+            <div class="page-subtitle" id="topbar-subtitle">Ringkasan capaian, stok alat tes urine, dan layanan Klinik Pratama BNNK Ciamis</div>
+          </div>
+        </div>
+
+        <div class="topbar-right">
+          <div class="theme-switcher" role="group" aria-label="Pilih Tema">
+            <button class="theme-btn active" data-set-theme="executive" title="Tema BNN Executive (Navy &amp; Emerald)">
+              <span class="theme-dot" style="background:#134074;"></span> Executive
+            </button>
+            <button class="theme-btn" data-set-theme="fresh" title="Tema Klinik Fresh (Teal &amp; Mint)">
+              <span class="theme-dot" style="background:#0d7a62;"></span> Fresh
+            </button>
+            <button class="theme-btn" data-set-theme="midnight" title="Tema Midnight Slate (Gelap)">
+              <span class="theme-dot" style="background:#1e293b; border:1px solid #14b8a6;"></span> Dark
+            </button>
+          </div>
+          <button class="btn btn-accent" id="quick-add-skhpn">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            Input SKHPN Baru
+          </button>
+        </div>
+      </header>
+
+      <main class="page-body">
+        <!-- VIEW: DASHBOARD -->
+        <section class="view-panel active" id="view-dashboard">
+          <div class="kpi-grid">
+            <div class="kpi-card">
+              <div class="kpi-top">
+                <span class="kpi-label">Total Pemohon SKHPN</span>
+                <span class="kpi-icon">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+                </span>
+              </div>
+              <div class="kpi-value" id="kpi-skhpn">0</div>
+              <div class="progress-track"><div class="progress-fill" id="kpi-progress" style="width:0%"></div></div>
+              <div class="kpi-meta" id="kpi-target-meta">Target: 150 pemohon</div>
+            </div>
+
+            <div class="kpi-card">
+              <div class="kpi-top">
+                <span class="kpi-label">Sisa Stok Alat Urine</span>
+                <span class="kpi-icon" style="color:var(--brand-accent);">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 2v7.31"/><path d="M14 9.3V1.99"/><path d="M8.5 2h7"/><path d="M14 9.3a6.5 6.5 0 1 1-4 0"/></svg>
+                </span>
+              </div>
+              <div class="kpi-value" id="kpi-stok">0</div>
+              <div class="kpi-meta" id="kpi-stok-meta">Masuk: 0 • Terpakai: 0</div>
+            </div>
+
+            <div class="kpi-card">
+              <div class="kpi-top">
+                <span class="kpi-label">Surat Sehat</span>
+                <span class="kpi-icon" style="color:#0284c7;">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
+                </span>
+              </div>
+              <div class="kpi-value" id="kpi-sehat">0</div>
+              <div class="kpi-meta" id="kpi-bw-meta">Surat Buta Warna: 0</div>
+            </div>
+
+            <div class="kpi-card">
+              <div class="kpi-top">
+                <span class="kpi-label">Surat Sakit &amp; Cek Lab</span>
+                <span class="kpi-icon" style="color:var(--brand-gold);">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg>
+                </span>
+              </div>
+              <div class="kpi-value" id="kpi-sakit">0</div>
+              <div class="kpi-meta" id="kpi-lab-meta">Pemeriksaan Lab: 0</div>
+            </div>
+          </div>
+
+          <div class="dashboard-grid">
+            <div class="card">
+              <div class="card-header">
+                <h2 class="card-title">Tren Pemohon SKHPN per Bulan</h2>
+                <div style="display:flex; gap:6px;">
+                  <a class="btn btn-outline btn-sm" href="/api/export/skhpn?periode=tahunan">Excel</a>
+                  <a class="btn btn-primary btn-sm" href="/api/export/skhpn/pdf?periode=tahunan">PDF</a>
+                </div>
+              </div>
+              <div class="card-body">
+                <div class="bar-chart" id="chart-bulan"></div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <h2 class="card-title">Kategori Keperluan &amp; Demografi</h2>
+              </div>
+              <div class="card-body">
+                <div class="stat-list" id="chart-kategori"></div>
+                <div style="margin-top:18px; padding-top:14px; border-top:1px solid var(--border-color); display:flex; gap:10px; flex-wrap:wrap;" id="chart-badges"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h2 class="card-title">Pemohon SKHPN Terbaru</h2>
+              <button class="btn btn-outline btn-sm" onclick="switchView('skhpn')">Lihat Semua Data →</button>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>No. SKHPN</th>
+                    <th>Tanggal</th>
+                    <th>Nama Pemohon</th>
+                    <th>Kategori / Keperluan</th>
+                    <th>Hasil</th>
+                    <th>Aksi Print</th>
+                  </tr>
+                </thead>
+                <tbody id="recent-skhpn-body"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW: SKHPN -->
+        <section class="view-panel" id="view-skhpn">
+          <div class="segment-tabs" id="skhpn-jenis-tabs" role="tablist" aria-label="Jenis SKHPN">
+            <button class="segment-tab active" data-skhpn-jenis="">
+              Semua <span class="tab-count" id="tab-skhpn-all">0</span>
+            </button>
+            <button class="segment-tab" data-skhpn-jenis="Regular">
+              SKHPN Regular <span class="tab-count" id="tab-skhpn-regular">0</span>
+            </button>
+            <button class="segment-tab" data-skhpn-jenis="0 Rupiah">
+              SKHPN 0 Rupiah <span class="tab-count" id="tab-skhpn-0rp">0</span>
+            </button>
+          </div>
+          <div class="toolbar">
+            <div class="toolbar-filters">
+              <input type="text" class="input search-input" id="skhpn-search" placeholder="Cari nama, NIK, no. SKHPN, alamat..." />
+              <select class="select filter-select" id="skhpn-filter-bulan">
+                <option value="">Semua Bulan</option>
+                <option>Januari</option><option>Februari</option><option>Maret</option>
+                <option>April</option><option>Mei</option><option>Juni</option>
+                <option>Juli</option><option>Agustus</option><option>September</option>
+                <option>Oktober</option><option>November</option><option>Desember</option>
+              </select>
+              <select class="select filter-select" id="skhpn-filter-jenis" style="display:none;">
+                <option value="">Semua Jenis</option>
+                <option value="Regular">Regular</option>
+                <option value="0 Rupiah">0 Rupiah</option>
+              </select>
+              <select class="select filter-select" id="skhpn-filter-kategori">
+                <option value="">Semua Kategori</option>
+                <option>Pekerjaan</option>
+                <option>Pendidikan</option>
+                <option>Kedinasan (ASN/TNI/Polri)</option>
+                <option>Kebijakan Perusahaan</option>
+                <option>Lain - Lain</option>
+              </select>
+            </div>
+            <div style="display:flex; gap:8px;">
+              <button class="btn btn-outline" id="btn-export-skhpn-filtered">Export Excel</button>
+              <button class="btn btn-outline" id="btn-export-skhpn-pdf-filtered">Export PDF</button>
+              <button class="btn btn-primary" id="btn-add-skhpn">+ Input SKHPN</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>No</th>
+                    <th>Tgl &amp; Nomor SKHPN</th>
+                    <th>Nama &amp; NIK</th>
+                    <th>Jenis</th>
+                    <th>Kategori &amp; Keperluan</th>
+                    <th>Status Hasil</th>
+                    <th>Aksi &amp; Print</th>
+                  </tr>
+                </thead>
+                <tbody id="skhpn-table-body"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW: SURAT SEHAT -->
+        <section class="view-panel" id="view-sehat">
+          <div class="toolbar">
+            <div class="toolbar-filters">
+              <input type="text" class="input search-input" id="sehat-search" placeholder="Cari nama, no. surat, keperluan..." />
+            </div>
+            <div style="display:flex; gap:8px;">
+              <a class="btn btn-outline" href="/api/export/surat-sehat">Export Excel</a>
+              <button class="btn btn-primary" id="btn-add-sehat">+ Input Surat Sehat</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>No</th>
+                    <th>Nomor Surat &amp; Tanggal</th>
+                    <th>Nama &amp; TTL</th>
+                    <th>Tanda Vital (BB/TB/TD/N/R/S)</th>
+                    <th>Keperluan</th>
+                    <th>Aksi &amp; Print</th>
+                  </tr>
+                </thead>
+                <tbody id="sehat-table-body"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW: SURAT BUTA WARNA (TERPISAH) -->
+        <section class="view-panel" id="view-bw">
+          <div class="toolbar">
+            <div class="toolbar-filters">
+              <input type="text" class="input search-input" id="bw-search" placeholder="Cari nama, no. surat, keperluan..." />
+            </div>
+            <div style="display:flex; gap:8px;">
+              <a class="btn btn-outline" href="/api/export/surat-buta-warna">Export Excel</a>
+              <button class="btn btn-primary" id="btn-add-bw">+ Input Surat Buta Warna</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>No</th>
+                    <th>Nomor Surat &amp; Tanggal</th>
+                    <th>Nama &amp; TTL</th>
+                    <th>Pekerjaan &amp; Keperluan</th>
+                    <th>Hasil Tes</th>
+                    <th>Aksi &amp; Print</th>
+                  </tr>
+                </thead>
+                <tbody id="bw-table-body"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW: SURAT SAKIT -->
+        <section class="view-panel" id="view-sakit">
+          <div class="toolbar">
+            <div class="toolbar-filters">
+              <input type="text" class="input search-input" id="sakit-search" placeholder="Cari nama atau nomor surat sakit..." />
+            </div>
+            <div style="display:flex; gap:8px;">
+              <a class="btn btn-outline" href="/api/export/surat-sakit">Export Excel</a>
+              <button class="btn btn-primary" id="btn-add-sakit">+ Input Surat Sakit</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>No</th>
+                    <th>Nomor Surat</th>
+                    <th>Nama &amp; Pekerjaan</th>
+                    <th>Periode Istirahat</th>
+                    <th>Lama</th>
+                    <th>Aksi &amp; Print</th>
+                  </tr>
+                </thead>
+                <tbody id="sakit-table-body"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW: STOK ALAT URINE -->
+        <section class="view-panel" id="view-alat">
+          <div class="segment-tabs" id="alat-jenis-tabs" role="tablist" aria-label="Jenis Stok Alat">
+            <button class="segment-tab active" data-alat-jenis="">
+              Semua Stok <span class="tab-count" id="tab-alat-all">0</span>
+            </button>
+            <button class="segment-tab" data-alat-jenis="Regular">
+              Alat Regular <span class="tab-count" id="tab-alat-regular">0</span>
+            </button>
+            <button class="segment-tab" data-alat-jenis="0 Rupiah">
+              Alat 0 Rupiah <span class="tab-count" id="tab-alat-0rp">0</span>
+            </button>
+          </div>
+          <div class="toolbar">
+            <div>
+              <span class="badge badge-info" style="font-size:13px; padding:6px 12px;" id="alat-saldo-pill">Sisa Persediaan: 0 Alat</span>
+            </div>
+            <div style="display:flex; gap:8px;">
+              <button class="btn btn-outline" id="btn-export-alat-filtered">Export Excel</button>
+              <button class="btn btn-primary" id="btn-add-alat">+ Catat Mutasi Alat</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Tanggal</th>
+                    <th>Jenis Alat</th>
+                    <th>Penambahan (+)</th>
+                    <th>Pemakaian (-)</th>
+                    <th>Saldo Persediaan</th>
+                    <th>Keterangan</th>
+                    <th>Aksi</th>
+                  </tr>
+                </thead>
+                <tbody id="alat-table-body"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW: PEMERIKSAAN LAB -->
+        <section class="view-panel" id="view-lab">
+          <div class="toolbar">
+            <div class="toolbar-filters">
+              <input type="text" class="input search-input" id="lab-search" placeholder="Cari nama pasien..." />
+            </div>
+            <button class="btn btn-primary" id="btn-add-lab">+ Input Pemeriksaan Lab</button>
+          </div>
+
+          <div class="card">
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Tanggal</th>
+                    <th>Nama Pasien</th>
+                    <th>GDS</th>
+                    <th>Kolesterol</th>
+                    <th>Asam Urat</th>
+                    <th>Keterangan</th>
+                    <th>Aksi</th>
+                  </tr>
+                </thead>
+                <tbody id="lab-table-body"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW: LAPORAN & PENGATURAN -->
+        <section class="view-panel" id="view-laporan">
+          <div class="report-cards">
+            <div class="card">
+              <div class="card-header">
+                <h2 class="card-title">Export Laporan SKHPN (Excel &amp; PDF)</h2>
+                <div style="display:flex; gap:6px; align-items:center;">
+                  <select class="select" id="export-jenis-select" style="display:none;">
+                    <option value="">Semua Jenis</option>
+                    <option value="Regular">Regular</option>
+                    <option value="0 Rupiah">0 Rupiah</option>
+                  </select>
+                  <input class="input mono" id="export-tahun-input" type="number" placeholder="Semua Tahun" value="2026" style="width:92px; padding:5px 9px; font-size:12.5px;" title="Filter Tahun (kosongkan untuk semua tahun)" />
+                </div>
+              </div>
+              <div class="card-body" style="display:flex; flex-direction:column; gap:12px;">
+                <div class="segment-tabs" id="laporan-jenis-tabs" style="margin-bottom:0;" role="tablist" aria-label="Jenis Laporan SKHPN">
+                  <button class="segment-tab active" data-laporan-jenis="">Semua (Gabungan)</button>
+                  <button class="segment-tab" data-laporan-jenis="Regular">Laporan Regular</button>
+                  <button class="segment-tab" data-laporan-jenis="0 Rupiah">Laporan 0 Rupiah</button>
+                </div>
+                <p style="margin:0; font-size:12.5px; color:var(--text-secondary);" id="laporan-mode-hint">
+                  Mode aktif: <b>Semua Jenis (Gabungan)</b> • Kolom: <b>Tanggal, No. SKHPN, Nama, Kategori Keperluan</b>.
+                </p>
+
+                <div class="table-wrap">
+                  <table style="font-size:12.5px;">
+                    <thead>
+                      <tr>
+                        <th>Periode Laporan</th>
+                        <th style="text-align:right;">Download</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr>
+                        <td><b>Triwulan 1</b> <span class="cell-sub">(Januari – Maret)</span></td>
+                        <td style="text-align:right; white-space:nowrap;">
+                          <button class="btn btn-outline btn-sm" onclick="downloadLaporan('tw1','excel')">Excel</button>
+                          <button class="btn btn-primary btn-sm" onclick="downloadLaporan('tw1','pdf')">PDF</button>
+                        </td>
+                      </tr>
+                      <tr>
+                        <td><b>Triwulan 2</b> <span class="cell-sub">(April – Juni)</span></td>
+                        <td style="text-align:right; white-space:nowrap;">
+                          <button class="btn btn-outline btn-sm" onclick="downloadLaporan('tw2','excel')">Excel</button>
+                          <button class="btn btn-primary btn-sm" onclick="downloadLaporan('tw2','pdf')">PDF</button>
+                        </td>
+                      </tr>
+                      <tr>
+                        <td><b>Triwulan 3</b> <span class="cell-sub">(Juli – September)</span></td>
+                        <td style="text-align:right; white-space:nowrap;">
+                          <button class="btn btn-outline btn-sm" onclick="downloadLaporan('tw3','excel')">Excel</button>
+                          <button class="btn btn-primary btn-sm" onclick="downloadLaporan('tw3','pdf')">PDF</button>
+                        </td>
+                      </tr>
+                      <tr>
+                        <td><b>Triwulan 4</b> <span class="cell-sub">(Oktober – Desember)</span></td>
+                        <td style="text-align:right; white-space:nowrap;">
+                          <button class="btn btn-outline btn-sm" onclick="downloadLaporan('tw4','excel')">Excel</button>
+                          <button class="btn btn-primary btn-sm" onclick="downloadLaporan('tw4','pdf')">PDF</button>
+                        </td>
+                      </tr>
+                      <tr style="background:var(--bg-surface-subtle);">
+                        <td><b>Laporan Tahunan</b> <span class="cell-sub">(Januari – Desember)</span></td>
+                        <td style="text-align:right; white-space:nowrap;">
+                          <button class="btn btn-outline btn-sm" onclick="downloadLaporan('tahunan','excel')">Excel</button>
+                          <button class="btn btn-accent btn-sm" onclick="downloadLaporan('tahunan','pdf')">PDF</button>
+                        </td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+
+                <div style="display:flex; gap:8px; align-items:center; padding-top:6px; border-top:1px solid var(--border-color);">
+                  <select class="select" id="export-bulan-select" style="flex:1;">
+                    <option value="">Atau pilih per Bulan...</option>
+                    <option>Januari</option><option>Februari</option><option>Maret</option>
+                    <option>April</option><option>Mei</option><option>Juni</option>
+                    <option>Juli</option><option>Agustus</option><option>September</option>
+                    <option>Oktober</option><option>November</option><option>Desember</option>
+                  </select>
+                  <button class="btn btn-outline btn-sm" id="btn-download-laporan-skhpn">Excel</button>
+                  <button class="btn btn-primary btn-sm" id="btn-download-laporan-skhpn-pdf">PDF</button>
+                </div>
+
+                <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:2px;">
+                  <a class="btn btn-outline btn-sm" href="/api/export/surat-sehat">Rekap Surat Sehat (.xlsx)</a>
+                  <a class="btn btn-outline btn-sm" href="/api/export/surat-buta-warna">Rekap Surat Buta Warna (.xlsx)</a>
+                  <a class="btn btn-outline btn-sm" href="/api/export/surat-sakit">Rekap Surat Sakit (.xlsx)</a>
+                  <a class="btn btn-outline btn-sm" href="/api/export/rekap-alat">Rekap Stok Alat (.xlsx)</a>
+                </div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-header"><h2 class="card-title">Import Database Excel (.xlsm / .xlsx)</h2></div>
+              <div class="card-body">
+                <form id="form-import-excel" class="upload-zone">
+                  <div style="font-weight:600;">Pilih file <code>DATA_BASE3.xlsm</code> atau Excel sejenis</div>
+                  <input type="file" id="import-file-input" accept=".xlsx,.xlsm,.xls" required />
+                  <label style="font-size:12.5px; color:var(--text-secondary); display:flex; align-items:center; gap:6px;">
+                    <input type="checkbox" id="import-replace-check" /> Ganti seluruh data yang sudah ada (Replace)
+                  </label>
+                  <button type="submit" class="btn btn-accent">Upload &amp; Import ke Database</button>
+                </form>
+              </div>
+            </div>
+
+            <div class="card" style="grid-column: 1 / -1;">
+              <div class="card-header"><h2 class="card-title">Pengaturan Kop Surat, Dokter Pemeriksa &amp; Target</h2></div>
+              <div class="card-body">
+                <form id="form-settings" class="form-grid">
+                  <div class="form-group">
+                    <label class="form-label">Nama Klinik / Instansi</label>
+                    <input class="input" name="nama_instansi" />
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label">Sub Instansi</label>
+                    <input class="input" name="sub_instansi" />
+                  </div>
+                  <div class="form-group full">
+                    <label class="form-label">Alamat Kop Surat</label>
+                    <input class="input" name="alamat" />
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label">Telepon / Fax</label>
+                    <input class="input" name="telepon" />
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label">Email</label>
+                    <input class="input" name="email" />
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label">Nama Dokter Pemeriksa</label>
+                    <input class="input" name="dokter_nama" />
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label">SIP Dokter</label>
+                    <input class="input" name="dokter_sip" />
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label">NIP Dokter</label>
+                    <input class="input" name="dokter_nip" />
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label">Target Pemohon SKHPN / Tahun</label>
+                    <input class="input" type="number" name="target_tahunan" />
+                  </div>
+                  <div class="form-group full" style="flex-direction:row; justify-content:flex-end;">
+                    <button type="submit" class="btn btn-primary">Simpan Pengaturan</button>
+                  </div>
+                </form>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- MODAL: FORM SKHPN -->
+  <div class="modal-backdrop" id="modal-skhpn">
+    <div class="modal modal-lg">
+      <div class="modal-header">
+        <h3 id="modal-skhpn-title">Input Data SKHPN Baru</h3>
+        <button class="btn btn-outline btn-sm" onclick="closeModal('modal-skhpn')">✕</button>
+      </div>
+      <form id="form-skhpn">
+        <div class="modal-body">
+          <details id="boss-paste-box" style="margin-bottom:14px; background:var(--bg-surface-subtle); border:1px solid var(--border-color); border-radius:10px; padding:10px 12px;">
+            <summary style="cursor:pointer; font-weight:600; font-size:12.5px; color:var(--brand-primary);">
+              ⚡ Paste Cepat Teks dari BOSS BNN (Opsional tanpa Extension)
+            </summary>
+            <div style="margin-top:8px; display:flex; flex-direction:column; gap:8px;">
+              <textarea class="textarea" id="boss-paste-textarea" rows="4" placeholder="Blok &amp; Copy teks dari halaman Detail Permohonan boss.bnn.go.id lalu Paste di sini..."></textarea>
+              <div style="display:flex; justify-content:flex-end;">
+                <button type="button" class="btn btn-accent btn-sm" id="btn-parse-boss-paste">Isi Form Otomatis</button>
+              </div>
+            </div>
+          </details>
+          <input type="hidden" name="id" />
+          <div class="form-grid">
+            <div class="form-group">
+              <label class="form-label">Tanggal Registrasi</label>
+              <input class="input" type="date" name="tanggal_registrasi" required />
+            </div>
+            <div class="form-group">
+              <label class="form-label">Tanggal Terbit</label>
+              <input class="input" type="date" name="tanggal_terbit" />
+            </div>
+            <div class="form-group">
+              <label class="form-label">Nomor SKHPN (Otomatis)</label>
+              <input class="input mono" name="nomor_skhpn" placeholder="SKHPN - ..." required />
+            </div>
+            <div class="form-group">
+              <label class="form-label">Nomor Registrasi</label>
+              <input class="input mono" name="nomor_registrasi" />
+            </div>
+            <div class="form-group">
+              <label class="form-label">Nama Lengkap Pemohon *</label>
+              <input class="input" name="nama" required placeholder="Nama sesuai KTP" />
+            </div>
+            <div class="form-group">
+              <label class="form-label">NIK (16 Digit)</label>
+              <input class="input mono" name="nik" maxlength="20" placeholder="3207..." />
+            </div>
+            <div class="form-group">
+              <label class="form-label">Tempat, Tanggal Lahir</label>
+              <input class="input" name="tempat_tanggal_lahir" placeholder="Ciamis, 15-06-2000" />
+            </div>
+            <div class="form-grid" style="gap:10px;">
+              <div class="form-group">
+                <label class="form-label">Jenis Kelamin</label>
+                <select class="select" name="jenis_kelamin">
+                  <option>Laki-laki</option>
+                  <option>Perempuan</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label class="form-label">Umur</label>
+                <input class="input" name="umur" placeholder="25 Th" />
+              </div>
+            </div>
+            <div class="form-group full">
+              <label class="form-label">Alamat Lengkap</label>
+              <textarea class="textarea" name="alamat" rows="2" placeholder="Dusun/Jl, RT/RW, Desa/Kel, Kec, Kab"></textarea>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Pekerjaan</label>
+              <input class="input" name="pekerjaan" placeholder="Wiraswasta / Pelajar / ASN / dll" />
+            </div>
+            <div class="form-group">
+              <label class="form-label">Kategori Keperluan</label>
+              <select class="select" name="kategori_pekerjaan">
+                <option>Pekerjaan</option>
+                <option>Pendidikan</option>
+                <option>Kedinasan (ASN/TNI/Polri)</option>
+                <option>Kebijakan Perusahaan</option>
+                <option>Lain - Lain</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Jenis Pemohon *</label>
+              <select class="select" name="jenis_pemohon">
+                <option value="Regular">Regular</option>
+                <option value="0 Rupiah">0 Rupiah</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Keperluan Detail</label>
+              <input class="input" name="keperluan" placeholder="Misal: Syarat Lamaran Pekerjaan / PPPK / CPNS" />
+            </div>
+            <div class="form-group">
+              <label class="form-label">No. Ponsel / WhatsApp</label>
+              <input class="input mono" name="no_ponsel" placeholder="08..." />
+            </div>
+            <div class="form-group">
+              <label class="form-label">Email</label>
+              <input class="input" type="email" name="email" placeholder="nama@email.com" />
+            </div>
+            <div class="form-group">
+              <label class="form-label">Hasil Pemeriksaan Urine</label>
+              <select class="select" name="terindikasi">
+                <option value="Tidak Terindikasi">Tidak Terindikasi (Negatif)</option>
+                <option value="Terindikasi">Terindikasi (Positif)</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Skrining DAST-10</label>
+              <select class="select" name="skrining_dast10">
+                <option>Tidak Ditemukan Indikasi Masalah</option>
+                <option>Ditemukan Indikasi Masalah</option>
+              </select>
+            </div>
+            <div class="form-group full">
+              <label class="form-label">Catatan Tambahan</label>
+              <input class="input" name="catatan" placeholder="Opsional" />
+            </div>
+            <div class="form-group full" id="skhpn-potong-stok-wrap">
+              <label style="display:flex; align-items:center; gap:8px; font-size:13px; cursor:pointer;">
+                <input type="checkbox" name="potong_stok_alat" checked />
+                Otomatis kurangi stok Alat Tes Urine (-1) saat menyimpan
+              </label>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" onclick="closeModal('modal-skhpn')">Batal</button>
+          <button type="submit" class="btn btn-primary">Simpan Data SKHPN</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: FORM SURAT SEHAT -->
+  <div class="modal-backdrop" id="modal-sehat">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 id="modal-sehat-title">Input Surat Keterangan Sehat</h3>
+        <button class="btn btn-outline btn-sm" onclick="closeModal('modal-sehat')">✕</button>
+      </div>
+      <form id="form-sehat">
+        <div class="modal-body">
+          <input type="hidden" name="id" />
+          <div class="form-grid">
+            <div class="form-group">
+              <label class="form-label">Tanggal Pemeriksaan</label>
+              <input class="input" type="date" name="tanggal" required />
+            </div>
+            <div class="form-group">
+              <label class="form-label">Nomor Surat</label>
+              <input class="input mono" name="nomor_surat" required />
+            </div>
+            <div class="form-group">
+              <label class="form-label">Nama Lengkap *</label>
+              <input class="input" name="nama" required />
+            </div>
+            <div class="form-group">
+              <label class="form-label">Tempat, Tanggal Lahir</label>
+              <input class="input" name="tempat_tanggal_lahir" placeholder="Ciamis, 12 Januari 1995" />
+            </div>
+            <div class="form-group">
+              <label class="form-label">Umur</label>
+              <input class="input" name="umur" placeholder="30 Th" />
+            </div>
+            <div class="form-group">
+              <label class="form-label">Pekerjaan</label>
+              <input class="input" name="pekerjaan" />
+            </div>
+            <div class="form-group full">
+              <label class="form-label">Alamat</label>
+              <textarea class="textarea" name="alamat" rows="2"></textarea>
+            </div>
+            <div class="form-group full">
+              <label class="form-label">Keperluan</label>
+              <input class="input" name="keperluan" placeholder="Persyaratan Melamar Pekerjaan / PPPK / dll" />
+            </div>
+            <div class="form-group full">
+              <div class="form-grid-3">
+                <div class="form-group"><label class="form-label">BB (Kg)</label><input class="input" name="bb" placeholder="65" /></div>
+                <div class="form-group"><label class="form-label">TB (Cm)</label><input class="input" name="tb" placeholder="170" /></div>
+                <div class="form-group"><label class="form-label">TD (mmHg)</label><input class="input" name="td" placeholder="120/80" /></div>
+                <div class="form-group"><label class="form-label">Nadi (x/mnt)</label><input class="input" name="nadi" placeholder="80" /></div>
+                <div class="form-group"><label class="form-label">Respirasi</label><input class="input" name="respirasi" placeholder="20" /></div>
+                <div class="form-group"><label class="form-label">Suhu (°C)</label><input class="input" name="suhu" placeholder="36.5" /></div>
+              </div>
+            </div>
+            <div class="form-group full">
+              <label class="form-label">Hasil Pemeriksaan Kesehatan</label>
+              <select class="select" name="status_sehat">
+                <option value="SEHAT">SEHAT</option>
+                <option value="TIDAK SEHAT">TIDAK SEHAT</option>
+              </select>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" onclick="closeModal('modal-sehat')">Batal</button>
+          <button type="submit" class="btn btn-primary">Simpan Surat Sehat</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: FORM SURAT BUTA WARNA (TERPISAH) -->
+  <div class="modal-backdrop" id="modal-bw">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 id="modal-bw-title">Input Surat Keterangan Buta Warna</h3>
+        <button class="btn btn-outline btn-sm" onclick="closeModal('modal-bw')">✕</button>
+      </div>
+      <form id="form-bw">
+        <div class="modal-body">
+          <input type="hidden" name="id" />
+          <div class="form-grid">
+            <div class="form-group">
+              <label class="form-label">Tanggal Pemeriksaan</label>
+              <input class="input" type="date" name="tanggal" required />
+            </div>
+            <div class="form-group">
+              <label class="form-label">Nomor Surat</label>
+              <input class="input mono" name="nomor_surat" required />
+            </div>
+            <div class="form-group">
+              <label class="form-label">Nama Lengkap *</label>
+              <input class="input" name="nama" required />
+            </div>
+            <div class="form-group">
+              <label class="form-label">Tempat, Tanggal Lahir</label>
+              <input class="input" name="tempat_tanggal_lahir" placeholder="Ciamis, 12 Januari 1995" />
+            </div>
+            <div class="form-group">
+              <label class="form-label">Umur</label>
+              <input class="input" name="umur" placeholder="30 Th" />
+            </div>
+            <div class="form-group">
+              <label class="form-label">Pekerjaan</label>
+              <input class="input" name="pekerjaan" />
+            </div>
+            <div class="form-group full">
+              <label class="form-label">Alamat</label>
+              <textarea class="textarea" name="alamat" rows="2"></textarea>
+            </div>
+            <div class="form-group full">
+              <label class="form-label">Keperluan</label>
+              <input class="input" name="keperluan" placeholder="Persyaratan Melamar Pekerjaan / Pendaftaran / dll" />
+            </div>
+            <div class="form-group full">
+              <label class="form-label">Hasil Tes Buta Warna</label>
+              <select class="select" name="status_buta_warna">
+                <option value="TIDAK BUTA WARNA">TIDAK BUTA WARNA</option>
+                <option value="BUTA WARNA">BUTA WARNA</option>
+              </select>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" onclick="closeModal('modal-bw')">Batal</button>
+          <button type="submit" class="btn btn-primary">Simpan Surat Buta Warna</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: FORM SURAT SAKIT -->
+  <div class="modal-backdrop" id="modal-sakit">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 id="modal-sakit-title">Input Surat Keterangan Sakit</h3>
+        <button class="btn btn-outline btn-sm" onclick="closeModal('modal-sakit')">✕</button>
+      </div>
+      <form id="form-sakit">
+        <div class="modal-body">
+          <input type="hidden" name="id" />
+          <div class="form-grid">
+            <div class="form-group">
+              <label class="form-label">Nomor Surat</label>
+              <input class="input mono" name="nomor_surat" required />
+            </div>
+            <div class="form-group">
+              <label class="form-label">Nama Lengkap *</label>
+              <input class="input" name="nama" required />
+            </div>
+            <div class="form-group">
+              <label class="form-label">Tempat, Tanggal Lahir</label>
+              <input class="input" name="tempat_tanggal_lahir" placeholder="Ciamis, 10-02-1987" />
+            </div>
+            <div class="form-group">
+              <label class="form-label">Umur</label>
+              <input class="input" name="umur" placeholder="36 Th" />
+            </div>
+            <div class="form-group full">
+              <label class="form-label">Alamat</label>
+              <textarea class="textarea" name="alamat" rows="2"></textarea>
+            </div>
+            <div class="form-group full">
+              <label class="form-label">Pekerjaan</label>
+              <input class="input" name="pekerjaan" placeholder="Pegawai Negeri Sipil / Swasta / dll" />
+            </div>
+            <div class="form-group">
+              <label class="form-label">Tanggal Mulai Istirahat</label>
+              <input class="input" type="date" name="tanggal_mulai" required />
+            </div>
+            <div class="form-group">
+              <label class="form-label">Sampai Tanggal</label>
+              <input class="input" type="date" name="tanggal_sampai" required />
+            </div>
+            <div class="form-group">
+              <label class="form-label">Lama (Hari)</label>
+              <input class="input" type="number" name="lama_hari" min="1" value="1" />
+            </div>
+            <div class="form-group">
+              <label class="form-label">Terbilang</label>
+              <input class="input" name="terbilang" value="Satu" />
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" onclick="closeModal('modal-sakit')">Batal</button>
+          <button type="submit" class="btn btn-primary">Simpan Data</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: MUTASI ALAT -->
+  <div class="modal-backdrop" id="modal-alat">
+    <div class="modal" style="max-width:520px;">
+      <div class="modal-header">
+        <h3>Catat Mutasi Alat Tes Urine</h3>
+        <button class="btn btn-outline btn-sm" onclick="closeModal('modal-alat')">✕</button>
+      </div>
+      <form id="form-alat">
+        <div class="modal-body">
+          <div class="form-grid">
+            <div class="form-group">
+              <label class="form-label">Tanggal</label>
+              <input class="input" type="date" name="tanggal" required />
+            </div>
+            <div class="form-group">
+              <label class="form-label">Jenis Alat *</label>
+              <select class="select" name="jenis_alat">
+                <option value="Regular">Regular</option>
+                <option value="0 Rupiah">0 Rupiah</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Penambahan Stok (+)</label>
+              <input class="input" type="number" name="penambahan" min="0" value="0" />
+            </div>
+            <div class="form-group">
+              <label class="form-label">Pemakaian (-)</label>
+              <input class="input" type="number" name="pemakaian" min="0" value="0" />
+            </div>
+            <div class="form-group full">
+              <label class="form-label">Keterangan</label>
+              <input class="input" name="keterangan" placeholder="Misal: Penambahan stok pengadaan / Terpakai" required />
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" onclick="closeModal('modal-alat')">Batal</button>
+          <button type="submit" class="btn btn-primary">Simpan Mutasi</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: PEMERIKSAAN LAB -->
+  <div class="modal-backdrop" id="modal-lab">
+    <div class="modal" style="max-width:560px;">
+      <div class="modal-header">
+        <h3>Input Pemeriksaan Lab</h3>
+        <button class="btn btn-outline btn-sm" onclick="closeModal('modal-lab')">✕</button>
+      </div>
+      <form id="form-lab">
+        <div class="modal-body">
+          <div class="form-grid">
+            <div class="form-group">
+              <label class="form-label">Tanggal</label>
+              <input class="input" type="date" name="tanggal" required />
+            </div>
+            <div class="form-group">
+              <label class="form-label">Nama Pasien *</label>
+              <input class="input" name="nama" required />
+            </div>
+            <div class="form-group">
+              <label class="form-label">GDS (mg/dL)</label>
+              <input class="input" name="gds" placeholder="120" />
+            </div>
+            <div class="form-group">
+              <label class="form-label">Kolesterol (mg/dL)</label>
+              <input class="input" name="kolesterol" placeholder="185" />
+            </div>
+            <div class="form-group">
+              <label class="form-label">Asam Urat (mg/dL)</label>
+              <input class="input" name="asam_urat" placeholder="6.5" />
+            </div>
+            <div class="form-group">
+              <label class="form-label">Keterangan / TD</label>
+              <input class="input" name="keterangan" placeholder="120/80" />
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" onclick="closeModal('modal-lab')">Batal</button>
+          <button type="submit" class="btn btn-primary">Simpan Pemeriksaan</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: ARSIP DOKUMEN SKHPN -->
+  <div class="modal-backdrop" id="modal-arsip">
+    <div class="modal" style="max-width:680px;">
+      <div class="modal-header">
+        <h3 id="modal-arsip-title">Arsip Dokumen Pendukung</h3>
+        <button class="btn btn-outline btn-sm" onclick="closeModal('modal-arsip')">✕</button>
+      </div>
+      <div class="modal-body" style="display:flex; flex-direction:column; gap:14px;">
+        <div id="arsip-list-wrap"></div>
+        <form id="form-upload-arsip" style="border-top:1px solid var(--border-color); padding-top:14px; display:grid; grid-template-columns:1fr 1fr auto; gap:8px; align-items:end;">
+          <input type="hidden" id="arsip-skhpn-id" />
+          <div class="form-group">
+            <label class="form-label">Jenis Dokumen</label>
+            <select class="select" id="arsip-jenis-input">
+              <option>KTP Identitas</option>
+              <option>Dokumen Billing</option>
+              <option>Dokumen Bukti Transfer</option>
+              <option>Dokumen Teskit</option>
+              <option>Dokumen Pemeriksaan</option>
+              <option>Dokumen Lainnya</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Upload File (PDF/JPG/PNG)</label>
+            <input class="input" type="file" id="arsip-file-input" accept=".pdf,.jpg,.jpeg,.png" required />
+          </div>
+          <button type="submit" class="btn btn-primary btn-sm" style="height:38px;">Upload</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: PRINT PREVIEW -->
+  <div class="modal-backdrop" id="modal-print">
+    <div class="modal modal-lg">
+      <div class="modal-header no-print">
+        <h3 id="print-modal-title">Pratinjau Cetak Dokumen</h3>
+        <div style="display:flex; gap:8px;">
+          <button class="btn btn-accent" onclick="window.print()">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+            Cetak / Simpan PDF
+          </button>
+          <button class="btn btn-outline btn-sm" onclick="closeModal('modal-print')">✕</button>
+        </div>
+      </div>
+      <div class="modal-body" id="print-content-area"></div>
+    </div>
+  </div>
+
+  <div class="toast-container" id="toast-container"></div>
+  <script src="/js/app.js"></script>
+</body>
+</html>

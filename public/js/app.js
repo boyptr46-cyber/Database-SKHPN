@@ -1,0 +1,1261 @@
+// SIM-SKHPN Klinik Pratama BNNK Ciamis — Frontend App
+const state = {
+  settings: {},
+  skhpnList: [],
+  sehatList: [],
+  bwList: [],
+  sakitList: [],
+  alatList: [],
+  labList: [],
+  currentView: 'dashboard',
+};
+
+const BULAN_ID = [
+  'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
+  'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'
+];
+
+const VIEW_META = {
+  dashboard: ['Dashboard Layanan SKHPN', 'Ringkasan capaian, stok alat tes urine, dan layanan Klinik Pratama BNNK Ciamis'],
+  skhpn: ['Database & Input SKHPN (Regular & 0 Rupiah)', 'Penginputan cepat, filter Regular / 0 Rupiah, dan cetak Formulir / Lembar SKHPN'],
+  sehat: ['Surat Keterangan Sehat', 'Kelola data pemeriksaan fisik (tanda vital) dan cetak Surat Keterangan Sehat'],
+  bw: ['Surat Keterangan Buta Warna', 'Kelola data pemeriksaan tes buta warna dan cetak Surat Keterangan Hasil Buta Warna'],
+  sakit: ['Surat Keterangan Sakit', 'Input surat istirahat sakit dengan hitung hari & terbilang otomatis'],
+  alat: ['Rekap Stok Alat Tes Urine', 'Pantau penambahan, pemakaian, dan saldo persediaan alat tes urine'],
+  lab: ['Pemeriksaan Laboratorium', 'Catatan pemeriksaan GDS, Kolesterol, dan Asam Urat'],
+  laporan: ['Laporan, Export/Import Excel & PDF', 'Download laporan Triwulan 1–4 / Tahunan (Excel & PDF), impor Excel, dan pengaturan'],
+};
+
+function esc(str) {
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function todayISO() {
+  return new Date().toISOString().slice(0, 10);
+}
+
+function formatDateID(iso) {
+  if (!iso) return '-';
+  const m = String(iso).match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (!m) return iso;
+  const mon = BULAN_ID[parseInt(m[2], 10) - 1] || m[2];
+  return `${m[3]} ${mon} ${m[1]}`;
+}
+
+function calcAgeFromTTL(ttl) {
+  const m = String(ttl || '').match(/(\d{4})/);
+  if (!m) return '';
+  const birthYear = parseInt(m[1], 10);
+  const nowYear = new Date().getFullYear();
+  if (birthYear > 1920 && birthYear <= nowYear) {
+    return `${nowYear - birthYear} Th`;
+  }
+  return '';
+}
+
+function terbilang(n) {
+  const num = parseInt(n, 10) || 1;
+  const w = ['', 'Satu', 'Dua', 'Tiga', 'Empat', 'Lima', 'Enam', 'Tujuh', 'Delapan', 'Sembilan', 'Sepuluh', 'Sebelas'];
+  if (num < 12) return w[num];
+  if (num < 20) return w[num - 10] + ' Belas';
+  if (num < 100) return w[Math.floor(num / 10)] + ' Puluh' + (num % 10 ? ' ' + w[num % 10] : '');
+  return String(num);
+}
+
+function toast(msg) {
+  const wrap = document.getElementById('toast-container');
+  const el = document.createElement('div');
+  el.className = 'toast';
+  el.textContent = msg;
+  wrap.appendChild(el);
+  setTimeout(() => { el.remove(); }, 3200);
+}
+
+async function api(url, opts = {}) {
+  const res = await fetch(url, {
+    headers: opts.body instanceof FormData ? undefined : { 'Content-Type': 'application/json' },
+    ...opts,
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Terjadi kesalahan server');
+  return data;
+}
+
+// ================= THEME SWITCHER =================
+function applyTheme(theme) {
+  document.documentElement.setAttribute('data-theme', theme);
+  localStorage.setItem('skhpn_theme', theme);
+  document.querySelectorAll('[data-set-theme]').forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.setTheme === theme);
+  });
+}
+
+document.querySelectorAll('[data-set-theme]').forEach((btn) => {
+  btn.addEventListener('click', () => applyTheme(btn.dataset.setTheme));
+});
+
+// ================= NAVIGATION =================
+function switchView(view) {
+  state.currentView = view;
+  document.querySelectorAll('.view-panel').forEach((p) => p.classList.remove('active'));
+  const target = document.getElementById(`view-${view}`);
+  if (target) target.classList.add('active');
+
+  document.querySelectorAll('.nav-item').forEach((n) => {
+    n.classList.toggle('active', n.dataset.view === view);
+  });
+
+  const meta = VIEW_META[view] || ['SIM-SKHPN', ''];
+  document.getElementById('topbar-title').textContent = meta[0];
+  document.getElementById('topbar-subtitle').textContent = meta[1];
+  document.getElementById('sidebar').classList.remove('open');
+
+  if (view === 'dashboard') loadDashboard();
+  if (view === 'skhpn') loadSkhpn();
+  if (view === 'sehat') loadSehat();
+  if (view === 'bw') loadBw();
+  if (view === 'sakit') loadSakit();
+  if (view === 'alat') loadAlat();
+  if (view === 'lab') loadLab();
+  if (view === 'laporan') loadSettings();
+}
+window.switchView = switchView;
+
+document.querySelectorAll('.nav-item').forEach((btn) => {
+  btn.addEventListener('click', () => switchView(btn.dataset.view));
+});
+
+document.getElementById('mobile-menu-btn').addEventListener('click', () => {
+  document.getElementById('sidebar').classList.toggle('open');
+});
+
+// ================= MODALS =================
+function openModal(id) { document.getElementById(id).classList.add('open'); }
+function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+window.openModal = openModal;
+window.closeModal = closeModal;
+
+document.querySelectorAll('.modal-backdrop').forEach((bd) => {
+  bd.addEventListener('click', (e) => {
+    if (e.target === bd) bd.classList.remove('open');
+  });
+});
+
+// ================= DASHBOARD =================
+async function loadDashboard() {
+  try {
+    const data = await api('/api/stats');
+    const k = data.kpi;
+    document.getElementById('kpi-skhpn').textContent = k.totalSkhpn;
+    document.getElementById('kpi-progress').style.width = `${Math.min(100, k.capaianPersen)}%`;
+    document.getElementById('kpi-target-meta').textContent = `Target: ${k.target} • Capaian ${k.capaianPersen}%`;
+
+    document.getElementById('kpi-stok').textContent = k.sisaAlat;
+    document.getElementById('kpi-stok-meta').textContent = `Regular: ${k.sisaAlatRegular ?? k.sisaAlat} • 0 Rupiah: ${k.sisaAlat0Rupiah ?? 0}`;
+
+    document.getElementById('kpi-sehat').textContent = k.totalSehat;
+    document.getElementById('kpi-bw-meta').textContent = `Surat Buta Warna: ${k.totalButaWarna || 0}`;
+    document.getElementById('kpi-sakit').textContent = k.totalSakit;
+    document.getElementById('kpi-lab-meta').textContent = `Pemeriksaan Lab: ${k.totalLab} data`;
+
+    // Sidebar & Tab badges
+    document.getElementById('badge-skhpn').textContent = k.totalSkhpn;
+    document.getElementById('badge-sehat').textContent = k.totalSehat;
+    document.getElementById('badge-bw').textContent = k.totalButaWarna || 0;
+    document.getElementById('badge-sakit').textContent = k.totalSakit;
+    document.getElementById('badge-alat').textContent = k.sisaAlat;
+    document.getElementById('badge-lab').textContent = k.totalLab;
+
+    const setTxt = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+    setTxt('tab-skhpn-all', k.totalSkhpn);
+    setTxt('tab-skhpn-regular', k.totalRegular ?? k.totalSkhpn);
+    setTxt('tab-skhpn-0rp', k.total0Rupiah ?? 0);
+    setTxt('tab-alat-all', k.sisaAlat);
+    setTxt('tab-alat-regular', k.sisaAlatRegular ?? k.sisaAlat);
+    setTxt('tab-alat-0rp', k.sisaAlat0Rupiah ?? 0);
+
+    // Monthly bar chart
+    const maxVal = Math.max(1, ...data.byBulan.map((b) => b.count));
+    document.getElementById('chart-bulan').innerHTML = data.byBulan.map((b) => {
+      const pct = Math.max(4, Math.round((b.count / maxVal) * 100));
+      return `
+        <div class="bar-col" title="${b.bulan}: ${b.count} pemohon">
+          <div class="bar-val">${b.count || ''}</div>
+          <div class="bar-rect" style="height:${b.count ? pct : 3}%; ${b.count ? '' : 'opacity:0.2;'}"></div>
+          <div class="bar-label">${b.bulan.slice(0, 3)}</div>
+        </div>
+      `;
+    }).join('');
+
+    // Category breakdown
+    const totalKat = Math.max(1, k.totalSkhpn);
+    document.getElementById('chart-kategori').innerHTML = data.byKategori.map((c) => {
+      const pct = Math.round((c.count / totalKat) * 100);
+      return `
+        <div class="stat-row">
+          <div class="stat-row-head">
+            <span class="stat-row-label">${esc(c.label)}</span>
+            <span class="stat-row-val">${c.count} (${pct}%)</span>
+          </div>
+          <div class="progress-track"><div class="progress-fill" style="width:${pct}%"></div></div>
+        </div>
+      `;
+    }).join('');
+
+    // Jenis, Gender & Hasil badges
+    const badgeParts = [];
+    (data.byJenis || []).forEach((j) => {
+      const cls = j.label.toLowerCase().includes('0') ? 'badge-warn' : 'badge-info';
+      badgeParts.push(`<span class="badge ${cls}">${esc(j.label)}: ${j.count}</span>`);
+    });
+    data.byGender.forEach((g) => badgeParts.push(`<span class="badge badge-info">${esc(g.label)}: ${g.count}</span>`));
+    data.byHasil.forEach((h) => {
+      const cls = h.label.toLowerCase().includes('tidak') ? 'badge-ok' : 'badge-danger';
+      badgeParts.push(`<span class="badge ${cls}">${esc(h.label)}: ${h.count}</span>`);
+    });
+    document.getElementById('chart-badges').innerHTML = badgeParts.join('');
+
+    // Recent table
+    state.skhpnList = data.recentSkhpn;
+    document.getElementById('recent-skhpn-body').innerHTML = data.recentSkhpn.map((r) => `
+      <tr>
+        <td class="mono" style="font-size:12px;">${esc(r.nomor_skhpn || r.nomor_registrasi || '-')}</td>
+        <td>${formatDateID(r.tanggal_registrasi)}</td>
+        <td>
+          <div class="cell-main">${esc(r.nama)}</div>
+          <div class="cell-sub">${renderJenisBadge(r.jenis_pemohon)}</div>
+        </td>
+        <td>
+          <div>${esc(r.kategori_pekerjaan || '-')}</div>
+          <div class="cell-sub">${esc(r.keperluan || '')}</div>
+        </td>
+        <td>${renderHasilBadge(r.terindikasi)}</td>
+        <td class="actions-cell">
+          <button class="btn btn-outline btn-sm" onclick="printSkhpnForm(${r.id})">Form Reg</button>
+          <button class="btn btn-accent btn-sm" onclick="printSkhpnCert(${r.id})">Print SKHPN</button>
+        </td>
+      </tr>
+    `).join('');
+  } catch (err) {
+    toast(err.message);
+  }
+}
+
+function renderHasilBadge(val) {
+  const s = String(val || 'Tidak Terindikasi');
+  if (s.toLowerCase().includes('tidak')) return `<span class="badge badge-ok">✓ ${esc(s)}</span>`;
+  return `<span class="badge badge-danger">! ${esc(s)}</span>`;
+}
+
+function renderJenisBadge(val) {
+  const s = String(val || 'Regular');
+  if (s.toLowerCase().includes('0')) return `<span class="badge badge-warn">0 Rupiah</span>`;
+  return `<span class="badge badge-info">Regular</span>`;
+}
+
+// ================= SKHPN MODULE =================
+async function loadSkhpn() {
+  const q = document.getElementById('skhpn-search').value;
+  const bulan = document.getElementById('skhpn-filter-bulan').value;
+  const jenis = document.getElementById('skhpn-filter-jenis').value;
+  const kategori = document.getElementById('skhpn-filter-kategori').value;
+  const params = new URLSearchParams({ q, bulan, jenis, kategori });
+  const rows = await api(`/api/skhpn?${params.toString()}`);
+  state.skhpnList = rows;
+
+  const tbody = document.getElementById('skhpn-table-body');
+  if (!rows.length) {
+    tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; padding:28px; color:var(--text-muted);">Belum ada data SKHPN sesuai filter.</td></tr>';
+    return;
+  }
+
+  tbody.innerHTML = rows.map((r, i) => `
+    <tr>
+      <td class="mono">${r.no_urut || (rows.length - i)}</td>
+      <td>
+        <div class="cell-main mono" style="font-size:12px;">${esc(r.nomor_skhpn || '-')}</div>
+        <div class="cell-sub">${formatDateID(r.tanggal_registrasi)} • Reg: ${esc(r.nomor_registrasi || '-')}</div>
+      </td>
+      <td>
+        <div class="cell-main">${esc(r.nama)}</div>
+        <div class="cell-sub mono">${esc(r.nik || '-')} • ${esc(r.jenis_kelamin || '-')} (${esc(r.umur || '-')})</div>
+      </td>
+      <td>${renderJenisBadge(r.jenis_pemohon)}</td>
+      <td>
+        <div><span class="badge badge-info">${esc(r.kategori_pekerjaan || '-')}</span></div>
+        <div class="cell-sub">${esc(r.keperluan || '-')}</div>
+      </td>
+      <td>${renderHasilBadge(r.terindikasi)}</td>
+      <td class="actions-cell">
+        <button class="btn btn-outline btn-sm" onclick="openArsipModal(${r.id}, '${esc(r.nama).replace(/'/g, "\\'")}')" title="Arsip Dokumen Pendukung">Arsip${r.arsip_count ? ` (${r.arsip_count})` : ''}</button>
+        <button class="btn btn-outline btn-sm" onclick="printSkhpnForm(${r.id})" title="Cetak Formulir Registrasi">Form</button>
+        <button class="btn btn-accent btn-sm" onclick="printSkhpnCert(${r.id})" title="Cetak Lembar Hasil SKHPN">Print</button>
+        <button class="btn btn-outline btn-sm" onclick="editSkhpn(${r.id})">Edit</button>
+        <button class="btn btn-danger btn-sm" onclick="deleteSkhpn(${r.id})">Hapus</button>
+      </td>
+    </tr>
+  `).join('');
+}
+
+async function openNewSkhpnModal() {
+  const form = document.getElementById('form-skhpn');
+  form.reset();
+  form.elements.id.value = '';
+  const tgl = todayISO();
+  form.elements.tanggal_registrasi.value = tgl;
+  form.elements.tanggal_terbit.value = tgl;
+  const activeJenis = document.getElementById('skhpn-filter-jenis')?.value;
+  if (activeJenis) form.elements.jenis_pemohon.value = activeJenis;
+  document.getElementById('modal-skhpn-title').textContent = 'Input Data SKHPN Baru';
+  document.getElementById('skhpn-potong-stok-wrap').style.display = 'flex';
+  openModal('modal-skhpn');
+
+  try {
+    const next = await api(`/api/skhpn/next-number?tanggal=${tgl}`);
+    form.elements.nomor_skhpn.value = next.nomor_skhpn;
+    form.elements.nomor_registrasi.value = next.nomor_registrasi;
+  } catch (_) {}
+}
+
+window.editSkhpn = async (id) => {
+  const r = await api(`/api/skhpn/${id}`);
+  const form = document.getElementById('form-skhpn');
+  form.reset();
+  for (const [k, v] of Object.entries(r)) {
+    if (form.elements[k]) form.elements[k].value = v ?? '';
+  }
+  document.getElementById('modal-skhpn-title').textContent = `Edit SKHPN — ${r.nama}`;
+  document.getElementById('skhpn-potong-stok-wrap').style.display = 'none';
+  openModal('modal-skhpn');
+};
+
+window.deleteSkhpn = async (id) => {
+  if (!confirm('Hapus data SKHPN ini?')) return;
+  await api(`/api/skhpn/${id}`, { method: 'DELETE' });
+  toast('Data SKHPN dihapus');
+  loadSkhpn();
+  loadDashboard();
+};
+
+document.getElementById('btn-add-skhpn').addEventListener('click', openNewSkhpnModal);
+document.getElementById('quick-add-skhpn').addEventListener('click', openNewSkhpnModal);
+
+document.getElementById('form-skhpn').elements.tempat_tanggal_lahir.addEventListener('blur', (e) => {
+  const form = document.getElementById('form-skhpn');
+  if (!form.elements.umur.value) {
+    form.elements.umur.value = calcAgeFromTTL(e.target.value);
+  }
+});
+
+document.getElementById('form-skhpn').elements.terindikasi.addEventListener('change', (e) => {
+  const form = document.getElementById('form-skhpn');
+  form.elements.skrining_dast10.value = e.target.value === 'Terindikasi'
+    ? 'Ditemukan Indikasi Masalah'
+    : 'Tidak Ditemukan Indikasi Masalah';
+});
+
+document.getElementById('form-skhpn').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const fd = new FormData(e.target);
+  const payload = Object.fromEntries(fd.entries());
+  payload.potong_stok_alat = e.target.elements.potong_stok_alat.checked;
+  const id = payload.id;
+  delete payload.id;
+
+  try {
+    if (id) {
+      await api(`/api/skhpn/${id}`, { method: 'PUT', body: JSON.stringify(payload) });
+      toast('Data SKHPN berhasil diperbarui');
+    } else {
+      await api('/api/skhpn', { method: 'POST', body: JSON.stringify(payload) });
+      toast('Data SKHPN berhasil disimpan!');
+    }
+    closeModal('modal-skhpn');
+    loadDashboard();
+    if (state.currentView === 'skhpn') loadSkhpn();
+  } catch (err) {
+    toast(err.message);
+  }
+});
+
+document.querySelectorAll('[data-skhpn-jenis]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('[data-skhpn-jenis]').forEach((b) => b.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById('skhpn-filter-jenis').value = btn.dataset.skhpnJenis;
+    loadSkhpn();
+  });
+});
+
+['skhpn-search', 'skhpn-filter-bulan', 'skhpn-filter-jenis', 'skhpn-filter-kategori'].forEach((id) => {
+  document.getElementById(id).addEventListener('input', loadSkhpn);
+  document.getElementById(id).addEventListener('change', loadSkhpn);
+});
+
+document.getElementById('btn-export-skhpn-filtered').addEventListener('click', () => {
+  const bulan = document.getElementById('skhpn-filter-bulan').value;
+  const jenis = document.getElementById('skhpn-filter-jenis').value;
+  const params = new URLSearchParams();
+  if (bulan) params.set('bulan', bulan);
+  else params.set('periode', 'tahunan');
+  if (jenis) params.set('jenis', jenis);
+  window.location.href = `/api/export/skhpn?${params.toString()}`;
+});
+
+document.getElementById('btn-export-skhpn-pdf-filtered').addEventListener('click', () => {
+  const bulan = document.getElementById('skhpn-filter-bulan').value;
+  const jenis = document.getElementById('skhpn-filter-jenis').value;
+  const params = new URLSearchParams();
+  if (bulan) params.set('bulan', bulan);
+  else params.set('periode', 'tahunan');
+  if (jenis) params.set('jenis', jenis);
+  window.location.href = `/api/export/skhpn/pdf?${params.toString()}`;
+});
+
+// ================= SURAT SEHAT =================
+async function loadSehat() {
+  const q = document.getElementById('sehat-search').value;
+  const rows = await api(`/api/surat-sehat?q=${encodeURIComponent(q)}`);
+  state.sehatList = rows;
+  const tbody = document.getElementById('sehat-table-body');
+  if (!rows.length) {
+    tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding:28px; color:var(--text-muted);">Belum ada data surat sehat.</td></tr>';
+    return;
+  }
+  tbody.innerHTML = rows.map((r, i) => `
+    <tr>
+      <td class="mono">${r.no_urut || (rows.length - i)}</td>
+      <td>
+        <div class="cell-main mono" style="font-size:12px;">${esc(r.nomor_surat || '-')}</div>
+        <div class="cell-sub">${formatDateID(r.tanggal)}</div>
+      </td>
+      <td>
+        <div class="cell-main">${esc(r.nama)}</div>
+        <div class="cell-sub">${esc(r.tempat_tanggal_lahir || '-')} (${esc(r.umur || '-')})</div>
+      </td>
+      <td class="mono" style="font-size:12px;">
+        BB:${esc(r.bb || '-')} TB:${esc(r.tb || '-')} TD:${esc(r.td || '-')}<br/>
+        N:${esc(r.nadi || '-')} R:${esc(r.respirasi || '-')} S:${esc(r.suhu || '-')}°C
+      </td>
+      <td>${esc(r.keperluan || '-')}</td>
+      <td class="actions-cell">
+        <button class="btn btn-accent btn-sm" onclick="printSuratSehat(${r.id})">Print Sehat</button>
+        <button class="btn btn-outline btn-sm" onclick="editSehat(${r.id})">Edit</button>
+        <button class="btn btn-danger btn-sm" onclick="deleteSehat(${r.id})">Hapus</button>
+      </td>
+    </tr>
+  `).join('');
+}
+
+document.getElementById('sehat-search').addEventListener('input', loadSehat);
+
+document.getElementById('btn-add-sehat').addEventListener('click', async () => {
+  const form = document.getElementById('form-sehat');
+  form.reset();
+  form.elements.id.value = '';
+  const tgl = todayISO();
+  form.elements.tanggal.value = tgl;
+  document.getElementById('modal-sehat-title').textContent = 'Input Surat Keterangan Sehat';
+  openModal('modal-sehat');
+  try {
+    const next = await api(`/api/surat-sehat/next-number?tanggal=${tgl}`);
+    form.elements.nomor_surat.value = next.nomor_surat;
+  } catch (_) {}
+});
+
+window.editSehat = (id) => {
+  const r = state.sehatList.find((x) => x.id === id);
+  if (!r) return;
+  const form = document.getElementById('form-sehat');
+  form.reset();
+  for (const [k, v] of Object.entries(r)) {
+    if (form.elements[k]) form.elements[k].value = v ?? '';
+  }
+  document.getElementById('modal-sehat-title').textContent = `Edit Surat Sehat — ${r.nama}`;
+  openModal('modal-sehat');
+};
+
+window.deleteSehat = async (id) => {
+  if (!confirm('Hapus data surat sehat ini?')) return;
+  await api(`/api/surat-sehat/${id}`, { method: 'DELETE' });
+  toast('Data surat sehat dihapus');
+  loadSehat();
+  loadDashboard();
+};
+
+document.getElementById('form-sehat').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const payload = Object.fromEntries(new FormData(e.target).entries());
+  const id = payload.id;
+  delete payload.id;
+  try {
+    if (id) {
+      await api(`/api/surat-sehat/${id}`, { method: 'PUT', body: JSON.stringify(payload) });
+      toast('Surat Sehat diperbarui');
+    } else {
+      await api('/api/surat-sehat', { method: 'POST', body: JSON.stringify(payload) });
+      toast('Surat Sehat disimpan');
+    }
+    closeModal('modal-sehat');
+    loadSehat();
+    loadDashboard();
+  } catch (err) {
+    toast(err.message);
+  }
+});
+
+// ================= SURAT BUTA WARNA (TERPISAH) =================
+async function loadBw() {
+  const q = document.getElementById('bw-search').value;
+  const rows = await api(`/api/surat-buta-warna?q=${encodeURIComponent(q)}`);
+  state.bwList = rows;
+  const tbody = document.getElementById('bw-table-body');
+  if (!rows.length) {
+    tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding:28px; color:var(--text-muted);">Belum ada data surat buta warna. Klik "+ Input Surat Buta Warna" untuk menambah.</td></tr>';
+    return;
+  }
+  tbody.innerHTML = rows.map((r, i) => `
+    <tr>
+      <td class="mono">${r.no_urut || (rows.length - i)}</td>
+      <td>
+        <div class="cell-main mono" style="font-size:12px;">${esc(r.nomor_surat || '-')}</div>
+        <div class="cell-sub">${formatDateID(r.tanggal)}</div>
+      </td>
+      <td>
+        <div class="cell-main">${esc(r.nama)}</div>
+        <div class="cell-sub">${esc(r.tempat_tanggal_lahir || '-')} (${esc(r.umur || '-')})</div>
+      </td>
+      <td>
+        <div>${esc(r.pekerjaan || '-')}</div>
+        <div class="cell-sub">${esc(r.keperluan || '-')}</div>
+      </td>
+      <td><span class="badge ${String(r.status_buta_warna || '').includes('TIDAK') ? 'badge-ok' : 'badge-warn'}">${esc(r.status_buta_warna || 'TIDAK BUTA WARNA')}</span></td>
+      <td class="actions-cell">
+        <button class="btn btn-primary btn-sm" onclick="printButaWarna(${r.id})">Print BW</button>
+        <button class="btn btn-outline btn-sm" onclick="editBw(${r.id})">Edit</button>
+        <button class="btn btn-danger btn-sm" onclick="deleteBw(${r.id})">Hapus</button>
+      </td>
+    </tr>
+  `).join('');
+}
+
+document.getElementById('bw-search').addEventListener('input', loadBw);
+
+document.getElementById('btn-add-bw').addEventListener('click', async () => {
+  const form = document.getElementById('form-bw');
+  form.reset();
+  form.elements.id.value = '';
+  const tgl = todayISO();
+  form.elements.tanggal.value = tgl;
+  document.getElementById('modal-bw-title').textContent = 'Input Surat Keterangan Buta Warna';
+  openModal('modal-bw');
+  try {
+    const next = await api(`/api/surat-buta-warna/next-number?tanggal=${tgl}`);
+    form.elements.nomor_surat.value = next.nomor_surat;
+  } catch (_) {}
+});
+
+window.editBw = (id) => {
+  const r = state.bwList.find((x) => x.id === id);
+  if (!r) return;
+  const form = document.getElementById('form-bw');
+  form.reset();
+  for (const [k, v] of Object.entries(r)) {
+    if (form.elements[k]) form.elements[k].value = v ?? '';
+  }
+  document.getElementById('modal-bw-title').textContent = `Edit Surat Buta Warna — ${r.nama}`;
+  openModal('modal-bw');
+};
+
+window.deleteBw = async (id) => {
+  if (!confirm('Hapus data surat buta warna ini?')) return;
+  await api(`/api/surat-buta-warna/${id}`, { method: 'DELETE' });
+  toast('Data surat buta warna dihapus');
+  loadBw();
+  loadDashboard();
+};
+
+document.getElementById('form-bw').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const payload = Object.fromEntries(new FormData(e.target).entries());
+  const id = payload.id;
+  delete payload.id;
+  try {
+    if (id) {
+      await api(`/api/surat-buta-warna/${id}`, { method: 'PUT', body: JSON.stringify(payload) });
+      toast('Surat Buta Warna diperbarui');
+    } else {
+      await api('/api/surat-buta-warna', { method: 'POST', body: JSON.stringify(payload) });
+      toast('Surat Buta Warna disimpan');
+    }
+    closeModal('modal-bw');
+    loadBw();
+    loadDashboard();
+  } catch (err) {
+    toast(err.message);
+  }
+});
+
+// ================= SURAT SAKIT =================
+async function loadSakit() {
+  const q = document.getElementById('sakit-search').value;
+  const rows = await api(`/api/surat-sakit?q=${encodeURIComponent(q)}`);
+  state.sakitList = rows;
+  const tbody = document.getElementById('sakit-table-body');
+  if (!rows.length) {
+    tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding:28px; color:var(--text-muted);">Belum ada data surat sakit.</td></tr>';
+    return;
+  }
+  tbody.innerHTML = rows.map((r, i) => `
+    <tr>
+      <td class="mono">${r.no_urut || (rows.length - i)}</td>
+      <td class="mono" style="font-size:12px;">${esc(r.nomor_surat || '-')}</td>
+      <td>
+        <div class="cell-main">${esc(r.nama)}</div>
+        <div class="cell-sub">${esc(r.pekerjaan || '-')} • ${esc(r.umur || '-')}</div>
+      </td>
+      <td>${formatDateID(r.tanggal_mulai)} s/d ${formatDateID(r.tanggal_sampai)}</td>
+      <td><span class="badge badge-warn">${r.lama_hari} (${esc(r.terbilang)}) Hari</span></td>
+      <td class="actions-cell">
+        <button class="btn btn-accent btn-sm" onclick="printSuratSakit(${r.id})">Print</button>
+        <button class="btn btn-outline btn-sm" onclick="editSakit(${r.id})">Edit</button>
+        <button class="btn btn-danger btn-sm" onclick="deleteSakit(${r.id})">Hapus</button>
+      </td>
+    </tr>
+  `).join('');
+}
+
+document.getElementById('sakit-search').addEventListener('input', loadSakit);
+
+function updateSakitDays() {
+  const f = document.getElementById('form-sakit');
+  const d1 = f.elements.tanggal_mulai.value;
+  const d2 = f.elements.tanggal_sampai.value;
+  if (d1 && d2) {
+    const diff = Math.round((new Date(d2) - new Date(d1)) / 86400000) + 1;
+    const days = Math.max(1, diff);
+    f.elements.lama_hari.value = days;
+    f.elements.terbilang.value = terbilang(days);
+  }
+}
+
+document.getElementById('form-sakit').elements.tanggal_mulai.addEventListener('change', updateSakitDays);
+document.getElementById('form-sakit').elements.tanggal_sampai.addEventListener('change', updateSakitDays);
+document.getElementById('form-sakit').elements.lama_hari.addEventListener('input', (e) => {
+  document.getElementById('form-sakit').elements.terbilang.value = terbilang(e.target.value);
+});
+
+document.getElementById('btn-add-sakit').addEventListener('click', async () => {
+  const form = document.getElementById('form-sakit');
+  form.reset();
+  form.elements.id.value = '';
+  const tgl = todayISO();
+  form.elements.tanggal_mulai.value = tgl;
+  form.elements.tanggal_sampai.value = tgl;
+  form.elements.lama_hari.value = 1;
+  form.elements.terbilang.value = 'Satu';
+  document.getElementById('modal-sakit-title').textContent = 'Input Surat Keterangan Sakit';
+  openModal('modal-sakit');
+  try {
+    const next = await api(`/api/surat-sakit/next-number?tanggal=${tgl}`);
+    form.elements.nomor_surat.value = next.nomor_surat;
+  } catch (_) {}
+});
+
+window.editSakit = (id) => {
+  const r = state.sakitList.find((x) => x.id === id);
+  if (!r) return;
+  const form = document.getElementById('form-sakit');
+  form.reset();
+  for (const [k, v] of Object.entries(r)) {
+    if (form.elements[k]) form.elements[k].value = v ?? '';
+  }
+  document.getElementById('modal-sakit-title').textContent = `Edit Surat Sakit — ${r.nama}`;
+  openModal('modal-sakit');
+};
+
+window.deleteSakit = async (id) => {
+  if (!confirm('Hapus data surat sakit ini?')) return;
+  await api(`/api/surat-sakit/${id}`, { method: 'DELETE' });
+  toast('Data surat sakit dihapus');
+  loadSakit();
+  loadDashboard();
+};
+
+document.getElementById('form-sakit').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const payload = Object.fromEntries(new FormData(e.target).entries());
+  const id = payload.id;
+  delete payload.id;
+  try {
+    if (id) {
+      await api(`/api/surat-sakit/${id}`, { method: 'PUT', body: JSON.stringify(payload) });
+      toast('Surat Sakit diperbarui');
+    } else {
+      await api('/api/surat-sakit', { method: 'POST', body: JSON.stringify(payload) });
+      toast('Surat Sakit disimpan');
+    }
+    closeModal('modal-sakit');
+    loadSakit();
+    loadDashboard();
+  } catch (err) {
+    toast(err.message);
+  }
+});
+
+// ================= REKAP ALAT =================
+let activeAlatJenis = '';
+
+async function loadAlat() {
+  const qs = activeAlatJenis ? `?jenis=${encodeURIComponent(activeAlatJenis)}` : '';
+  const data = await api(`/api/rekap-alat${qs}`);
+  state.alatList = data.items;
+  const label = activeAlatJenis ? `Sisa Stok (${activeAlatJenis})` : 'Total Persediaan';
+  document.getElementById('alat-saldo-pill').textContent = `${label}: ${data.saldo_akhir} Alat`;
+  document.getElementById('tab-alat-all').textContent = data.saldo_total ?? data.saldo_akhir;
+  document.getElementById('tab-alat-regular').textContent = data.saldo_regular ?? 0;
+  document.getElementById('tab-alat-0rp').textContent = data.saldo_0_rupiah ?? 0;
+
+  if (!data.items.length) {
+    document.getElementById('alat-table-body').innerHTML = '<tr><td colspan="7" style="text-align:center; padding:28px; color:var(--text-muted);">Belum ada catatan mutasi alat untuk kategori ini.</td></tr>';
+    return;
+  }
+
+  document.getElementById('alat-table-body').innerHTML = data.items.map((r) => `
+    <tr>
+      <td>${formatDateID(r.tanggal)}</td>
+      <td>${renderJenisBadge(r.jenis_alat || 'Regular')}</td>
+      <td class="mono">${r.penambahan ? `<span class="badge badge-ok">+${r.penambahan}</span>` : '-'}</td>
+      <td class="mono">${r.pemakaian ? `<span class="badge badge-danger">-${r.pemakaian}</span>` : '-'}</td>
+      <td class="mono" style="font-weight:700;">${r.saldo}</td>
+      <td>${esc(r.keterangan || '-')}</td>
+      <td><button class="btn btn-danger btn-sm" onclick="deleteAlat(${r.id})">Hapus</button></td>
+    </tr>
+  `).join('');
+}
+
+document.querySelectorAll('[data-alat-jenis]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('[data-alat-jenis]').forEach((b) => b.classList.remove('active'));
+    btn.classList.add('active');
+    activeAlatJenis = btn.dataset.alatJenis;
+    loadAlat();
+  });
+});
+
+document.getElementById('btn-export-alat-filtered').addEventListener('click', () => {
+  const qs = activeAlatJenis ? `?jenis=${encodeURIComponent(activeAlatJenis)}` : '';
+  window.location.href = `/api/export/rekap-alat${qs}`;
+});
+
+document.getElementById('btn-add-alat').addEventListener('click', () => {
+  const f = document.getElementById('form-alat');
+  f.reset();
+  f.elements.tanggal.value = todayISO();
+  if (activeAlatJenis) f.elements.jenis_alat.value = activeAlatJenis;
+  openModal('modal-alat');
+});
+
+window.deleteAlat = async (id) => {
+  if (!confirm('Hapus catatan mutasi alat ini?')) return;
+  await api(`/api/rekap-alat/${id}`, { method: 'DELETE' });
+  toast('Mutasi alat dihapus');
+  loadAlat();
+  loadDashboard();
+};
+
+document.getElementById('form-alat').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const payload = Object.fromEntries(new FormData(e.target).entries());
+  try {
+    await api('/api/rekap-alat', { method: 'POST', body: JSON.stringify(payload) });
+    toast('Mutasi stok alat disimpan');
+    closeModal('modal-alat');
+    loadAlat();
+    loadDashboard();
+  } catch (err) {
+    toast(err.message);
+  }
+});
+
+// ================= PEMERIKSAAN LAB =================
+async function loadLab() {
+  const q = document.getElementById('lab-search').value;
+  const rows = await api(`/api/pemeriksaan?q=${encodeURIComponent(q)}`);
+  state.labList = rows;
+  document.getElementById('lab-table-body').innerHTML = rows.map((r) => `
+    <tr>
+      <td>${formatDateID(r.tanggal)}</td>
+      <td class="cell-main">${esc(r.nama)}</td>
+      <td class="mono">${esc(r.gds || '-')}</td>
+      <td class="mono">${esc(r.kolesterol || '-')}</td>
+      <td class="mono">${esc(r.asam_urat || '-')}</td>
+      <td>${esc(r.keterangan || '-')}</td>
+      <td><button class="btn btn-danger btn-sm" onclick="deleteLab(${r.id})">Hapus</button></td>
+    </tr>
+  `).join('');
+}
+
+document.getElementById('lab-search').addEventListener('input', loadLab);
+
+document.getElementById('btn-add-lab').addEventListener('click', () => {
+  const f = document.getElementById('form-lab');
+  f.reset();
+  f.elements.tanggal.value = todayISO();
+  openModal('modal-lab');
+});
+
+window.deleteLab = async (id) => {
+  if (!confirm('Hapus data pemeriksaan lab ini?')) return;
+  await api(`/api/pemeriksaan/${id}`, { method: 'DELETE' });
+  toast('Data pemeriksaan dihapus');
+  loadLab();
+  loadDashboard();
+};
+
+document.getElementById('form-lab').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const payload = Object.fromEntries(new FormData(e.target).entries());
+  try {
+    await api('/api/pemeriksaan', { method: 'POST', body: JSON.stringify(payload) });
+    toast('Pemeriksaan lab disimpan');
+    closeModal('modal-lab');
+    loadLab();
+    loadDashboard();
+  } catch (err) {
+    toast(err.message);
+  }
+});
+
+// ================= LAPORAN & SETTINGS =================
+async function loadSettings() {
+  const s = await api('/api/settings');
+  state.settings = s;
+  const form = document.getElementById('form-settings');
+  for (const [k, v] of Object.entries(s)) {
+    if (form.elements[k]) form.elements[k].value = v ?? '';
+  }
+}
+
+document.getElementById('form-settings').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const payload = Object.fromEntries(new FormData(e.target).entries());
+  await api('/api/settings', { method: 'PUT', body: JSON.stringify(payload) });
+  state.settings = payload;
+  toast('Pengaturan Kop Surat & Dokter disimpan');
+  loadDashboard();
+});
+
+document.querySelectorAll('[data-laporan-jenis]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('[data-laporan-jenis]').forEach((b) => b.classList.remove('active'));
+    btn.classList.add('active');
+    const val = btn.dataset.laporanJenis;
+    document.getElementById('export-jenis-select').value = val;
+    const modeLabel = val ? `Laporan ${val}` : 'Semua Jenis (Gabungan)';
+    document.getElementById('laporan-mode-hint').innerHTML = `Mode aktif: <b>${modeLabel}</b> • Kolom: <b>Tanggal, No. SKHPN, Nama, Kategori Keperluan</b>.`;
+  });
+});
+
+window.downloadLaporan = (periode, format) => {
+  const tahun = (document.getElementById('export-tahun-input')?.value || '').trim();
+  const jenis = (document.getElementById('export-jenis-select')?.value || '').trim();
+  const params = new URLSearchParams({ periode });
+  if (tahun) params.set('tahun', tahun);
+  if (jenis) params.set('jenis', jenis);
+  const endpoint = format === 'pdf' ? '/api/export/skhpn/pdf' : '/api/export/skhpn';
+  window.location.href = `${endpoint}?${params.toString()}`;
+};
+
+document.getElementById('btn-download-laporan-skhpn').addEventListener('click', () => {
+  const bulan = document.getElementById('export-bulan-select').value;
+  const tahun = (document.getElementById('export-tahun-input')?.value || '').trim();
+  const jenis = (document.getElementById('export-jenis-select')?.value || '').trim();
+  const params = new URLSearchParams();
+  if (bulan) params.set('bulan', bulan);
+  else params.set('periode', 'tahunan');
+  if (tahun) params.set('tahun', tahun);
+  if (jenis) params.set('jenis', jenis);
+  window.location.href = `/api/export/skhpn?${params.toString()}`;
+});
+
+document.getElementById('btn-download-laporan-skhpn-pdf').addEventListener('click', () => {
+  const bulan = document.getElementById('export-bulan-select').value;
+  const tahun = (document.getElementById('export-tahun-input')?.value || '').trim();
+  const jenis = (document.getElementById('export-jenis-select')?.value || '').trim();
+  const params = new URLSearchParams();
+  if (bulan) params.set('bulan', bulan);
+  else params.set('periode', 'tahunan');
+  if (tahun) params.set('tahun', tahun);
+  if (jenis) params.set('jenis', jenis);
+  window.location.href = `/api/export/skhpn/pdf?${params.toString()}`;
+});
+
+document.getElementById('form-import-excel').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const file = document.getElementById('import-file-input').files[0];
+  if (!file) return toast('Pilih file Excel terlebih dahulu');
+  const fd = new FormData();
+  fd.append('file', file);
+  fd.append('replace', document.getElementById('import-replace-check').checked);
+  try {
+    toast('Sedang mengimpor file Excel...');
+    const res = await api('/api/import-excel', { method: 'POST', body: fd });
+    const s = res.summary;
+    toast(`Import sukses! SKHPN: ${s.skhpn}, Sehat: ${s.surat_sehat}, Sakit: ${s.surat_sakit}, Alat: ${s.rekap_alat}`);
+    loadDashboard();
+  } catch (err) {
+    toast(err.message);
+  }
+});
+
+// ================= PRINT TEMPLATES =================
+function buildKopSurat() {
+  const s = state.settings;
+  return `
+    <div class="kop-surat">
+      <img src="/assets/logo-bnn.png" alt="Logo BNN" />
+      <div class="kop-center">
+        <div class="kop-title">${esc(s.nama_instansi || 'KLINIK PRATAMA "BNNK CIAMIS"')}</div>
+        <div class="kop-sub">${esc(s.alamat || 'Jalan Mr. Iwa Kusumasumantri Blok. 12 Kertasari Ciamis 46213')}</div>
+        <div class="kop-sub">Telepon : ${esc(s.telepon || '(0265) 771899 / Faximili : (0265) 775093')}</div>
+        <div class="kop-sub">e-mail : ${esc(s.email || 'klinikpratamabnnkciamis@gmail.com')}</div>
+      </div>
+      <img src="/assets/logo-klinik.png" alt="Logo Klinik Pratama" />
+    </div>
+  `;
+}
+
+function showPrintModal(title, html) {
+  document.getElementById('print-modal-title').textContent = title;
+  document.getElementById('print-content-area').innerHTML = `<div class="print-paper">${html}</div>`;
+  openModal('modal-print');
+}
+
+// 1. Formulir Registrasi SKHPN (matching CETAK REGISTRASI)
+window.printSkhpnForm = async (id) => {
+  const r = await api(`/api/skhpn/${id}`);
+  const s = state.settings;
+  const html = `
+    ${buildKopSurat()}
+    <div style="text-align:right; font-size:12.5px; margin-bottom:8px;">NO. URUT : <b>${esc(r.no_urut || '-')}</b> / Reg: ${esc(r.nomor_registrasi || '-')}</div>
+    <div class="doc-heading">
+      <h2>FORMULIR<br/>SURAT KETERANGAN HASIL PEMERIKSAAN NARKOTIKA</h2>
+    </div>
+    <p style="font-weight:700; margin-bottom:6px;">IDENTITAS DIRI</p>
+    <p style="margin-top:0;">Saya yang bertanda tangan di bawah ini :</p>
+    <table class="doc-table">
+      <tr><td style="width:190px;">Nama</td><td style="width:14px;">:</td><td><b>${esc(r.nama)}</b></td></tr>
+      <tr><td>NIK</td><td>:</td><td>${esc(r.nik || '-')}</td></tr>
+      <tr><td>Jenis Kelamin</td><td>:</td><td>${esc(r.jenis_kelamin || '-')}</td></tr>
+      <tr><td>Tempat, Tanggal Lahir</td><td>:</td><td>${esc(r.tempat_tanggal_lahir || '-')}</td></tr>
+      <tr><td>Alamat</td><td>:</td><td>${esc(r.alamat || '-')}</td></tr>
+      <tr><td>Pekerjaan</td><td>:</td><td>${esc(r.pekerjaan || '-')}</td></tr>
+      <tr><td>No. Telepon</td><td>:</td><td>${esc(r.no_ponsel || '-')}</td></tr>
+      <tr><td>Email</td><td>:</td><td>${esc(r.email || '-')}</td></tr>
+      <tr><td>Keperluan</td><td>:</td><td>${esc(r.keperluan || '-')}</td></tr>
+    </table>
+    <p>Dengan ini menyatakan bersedia diambil urine untuk keperluan pemeriksaan narkotika di Klinik Pratama BNN Kabupaten Ciamis, dan menyatakan bahwa data identitas yang saya berikan di atas adalah benar.</p>
+    <div class="doc-footer-grid">
+      <div style="flex:1;">
+        <p style="font-weight:700; margin-bottom:8px;">Petugas Pemeriksa :</p>
+        <table class="doc-vitals">
+          <tr><td>1. Nama</td><td>: ________________________</td></tr>
+          <tr><td>&nbsp;&nbsp;&nbsp;No. Identitas (KTP/NIP)</td><td>: ________________________</td></tr>
+          <tr><td style="padding-top:10px;">2. Nama</td><td style="padding-top:10px;">: ________________________</td></tr>
+          <tr><td>&nbsp;&nbsp;&nbsp;No. Identitas (KTP/NIP)</td><td>: ________________________</td></tr>
+        </table>
+      </div>
+      <div class="doc-sign">
+        <div>${esc(s.kota || 'Ciamis')}, ${formatDateID(r.tanggal_registrasi)}</div>
+        <div>Yang Menyatakan,</div>
+        <div class="doc-sign-space"></div>
+        <div class="doc-sign-name">${esc(r.nama)}</div>
+      </div>
+    </div>
+  `;
+  showPrintModal(`Formulir Registrasi SKHPN — ${r.nama}`, html);
+};
+
+// 2. Lembar Hasil SKHPN
+window.printSkhpnCert = async (id) => {
+  const r = await api(`/api/skhpn/${id}`);
+  const s = state.settings;
+  const html = `
+    ${buildKopSurat()}
+    <div class="doc-heading">
+      <h2>SURAT KETERANGAN HASIL PEMERIKSAAN NARKOTIKA</h2>
+      <div class="doc-no">Nomor : ${esc(r.nomor_skhpn || '-')}</div>
+    </div>
+    <p>Yang bertanda tangan di bawah ini, Dokter Pemeriksa pada ${esc(s.nama_instansi || 'Klinik Pratama BNNK Ciamis')}, menerangkan bahwa telah dilakukan pemeriksaan fisik, wawancara skrining (DAST-10), dan tes urine terhadap :</p>
+    <table class="doc-table">
+      <tr><td style="width:190px;">Nama</td><td style="width:14px;">:</td><td><b>${esc(r.nama)}</b></td></tr>
+      <tr><td>NIK</td><td>:</td><td>${esc(r.nik || '-')}</td></tr>
+      <tr><td>Tempat, Tanggal Lahir</td><td>:</td><td>${esc(r.tempat_tanggal_lahir || '-')} (${esc(r.umur || '-')})</td></tr>
+      <tr><td>Jenis Kelamin</td><td>:</td><td>${esc(r.jenis_kelamin || '-')}</td></tr>
+      <tr><td>Pekerjaan</td><td>:</td><td>${esc(r.pekerjaan || '-')}</td></tr>
+      <tr><td>Alamat</td><td>:</td><td>${esc(r.alamat || '-')}</td></tr>
+      <tr><td>Keperluan</td><td>:</td><td>${esc(r.keperluan || '-')}</td></tr>
+    </table>
+    <p>Berdasarkan hasil pemeriksaan yang telah dilakukan pada tanggal ${formatDateID(r.tanggal_registrasi)}, yang bersangkutan dinyatakan :</p>
+    <div class="doc-result-box">
+      ${esc((r.terindikasi || 'TIDAK TERINDIKASI').toUpperCase())} MENGGUNAKAN NARKOTIKA
+    </div>
+    <p style="font-size:12.5px;"><b>Hasil Skrining DAST-10 :</b> ${esc(r.skrining_dast10 || 'Tidak Ditemukan Indikasi Masalah')}</p>
+    <p>Demikian Surat Keterangan Hasil Pemeriksaan Narkotika ini dibuat dengan sebenarnya untuk dapat dipergunakan sebagaimana mestinya.</p>
+    <div class="doc-footer-grid">
+      <div class="doc-sign">
+        <div>${esc(s.kota || 'Ciamis')}, ${formatDateID(r.tanggal_terbit || r.tanggal_registrasi)}</div>
+        <div>Dokter Pemeriksa,</div>
+        <div class="doc-sign-space"></div>
+        <div class="doc-sign-name">${esc(s.dokter_nama || 'dr. Irfan Aktori Abdillah')}</div>
+        <div class="doc-sign-meta">${esc(s.dokter_sip || '')}</div>
+        <div class="doc-sign-meta">${esc(s.dokter_nip || '')}</div>
+      </div>
+    </div>
+  `;
+  showPrintModal(`Cetak SKHPN — ${r.nama}`, html);
+};
+
+// 3. Surat Keterangan Sehat
+window.printSuratSehat = (id) => {
+  const r = state.sehatList.find((x) => x.id === id);
+  if (!r) return;
+  const s = state.settings;
+  const html = `
+    ${buildKopSurat()}
+    <div class="doc-heading">
+      <h2>SURAT KETERANGAN SEHAT</h2>
+      <div class="doc-no">Nomor : ${esc(r.nomor_surat || '-')}</div>
+    </div>
+    <p>Dengan ini saya menerangkan bahwa :</p>
+    <table class="doc-table">
+      <tr><td style="width:185px;">Nama</td><td style="width:14px;">:</td><td><b>${esc(r.nama)}</b></td></tr>
+      <tr><td>Tempat, Tanggal Lahir</td><td>:</td><td>${esc(r.tempat_tanggal_lahir || '-')} &nbsp;&nbsp;&nbsp; Umur : ${esc(r.umur || '-')}</td></tr>
+      <tr><td>Alamat</td><td>:</td><td>${esc(r.alamat || '-')}</td></tr>
+      <tr><td>Pekerjaan</td><td>:</td><td>${esc(r.pekerjaan || '-')}</td></tr>
+    </table>
+    <p>Pada pemeriksaan saya hari ini menyatakan dalam keadaan :</p>
+    <div class="doc-result-box">${esc(r.status_sehat || 'SEHAT')}</div>
+    <p><b>Untuk keperluan :</b><br/>${esc(r.keperluan || '-')}</p>
+    <div class="doc-footer-grid">
+      <table class="doc-vitals">
+        <tr><td>Berat Badan</td><td>: ${esc(r.bb || '-')} Kg</td></tr>
+        <tr><td>Tinggi Badan</td><td>: ${esc(r.tb || '-')} Cm</td></tr>
+        <tr><td>TD</td><td>: ${esc(r.td || '-')} mmHg</td></tr>
+        <tr><td>Nadi</td><td>: ${esc(r.nadi || '-')} x/menit</td></tr>
+        <tr><td>Respirasi</td><td>: ${esc(r.respirasi || '-')} x/menit</td></tr>
+        <tr><td>Suhu</td><td>: ${esc(r.suhu || '-')} °C</td></tr>
+      </table>
+      <div class="doc-sign">
+        <div>${esc(s.kota || 'Ciamis')}, ${formatDateID(r.tanggal)}</div>
+        <div>Dokter Pemeriksa,</div>
+        <div class="doc-sign-space"></div>
+        <div class="doc-sign-name">${esc(s.dokter_nama || 'dr. Irfan Aktori Abdillah')}</div>
+        <div class="doc-sign-meta">${esc(s.dokter_sip || '')}</div>
+      </div>
+    </div>
+  `;
+  showPrintModal(`Surat Keterangan Sehat — ${r.nama}`, html);
+};
+
+// 4. Surat Keterangan Hasil Buta Warna
+window.printButaWarna = (id) => {
+  const r = state.bwList.find((x) => x.id === id);
+  if (!r) return;
+  const s = state.settings;
+  const html = `
+    ${buildKopSurat()}
+    <div class="doc-heading">
+      <h2>SURAT KETERANGAN HASIL BUTA WARNA</h2>
+      <div class="doc-no">Nomor : ${esc(r.nomor_surat || '-')}</div>
+    </div>
+    <p>Dengan ini saya menerangkan bahwa :</p>
+    <table class="doc-table">
+      <tr><td style="width:185px;">Nama</td><td style="width:14px;">:</td><td><b>${esc(r.nama)}</b></td></tr>
+      <tr><td>Tempat, Tanggal Lahir</td><td>:</td><td>${esc(r.tempat_tanggal_lahir || '-')} &nbsp;&nbsp;&nbsp; Umur : ${esc(r.umur || '-')}</td></tr>
+      <tr><td>Alamat</td><td>:</td><td>${esc(r.alamat || '-')}</td></tr>
+      <tr><td>Pekerjaan</td><td>:</td><td>${esc(r.pekerjaan || '-')}</td></tr>
+    </table>
+    <p>Pada pemeriksaan test buta warna, saya hari ini menyatakan dalam keadaan :</p>
+    <div class="doc-result-box">${esc(r.status_buta_warna || 'TIDAK BUTA WARNA')}</div>
+    <p><b>Untuk keperluan :</b><br/>${esc(r.keperluan || '-')}</p>
+    <div class="doc-footer-grid">
+      <div class="doc-sign">
+        <div>${esc(s.kota || 'Ciamis')}, ${formatDateID(r.tanggal)}</div>
+        <div>Dokter Pemeriksa,</div>
+        <div class="doc-sign-space"></div>
+        <div class="doc-sign-name">${esc(s.dokter_nama || 'dr. Irfan Aktori Abdillah')}</div>
+        <div class="doc-sign-meta">${esc(s.dokter_sip || '')}</div>
+      </div>
+    </div>
+  `;
+  showPrintModal(`Surat Buta Warna — ${r.nama}`, html);
+};
+
+// 5. Surat Keterangan Sakit
+window.printSuratSakit = (id) => {
+  const r = state.sakitList.find((x) => x.id === id);
+  if (!r) return;
+  const s = state.settings;
+  const html = `
+    ${buildKopSurat()}
+    <div class="doc-heading">
+      <h2>SURAT KETERANGAN SAKIT</h2>
+      <div class="doc-no">Nomor : ${esc(r.nomor_surat || '-')}</div>
+    </div>
+    <p>Dengan ini menerangkan bahwa berdasarkan hasil pemeriksaan yang telah dilakukan kepada pasien :</p>
+    <table class="doc-table">
+      <tr><td style="width:185px;">Nama</td><td style="width:14px;">:</td><td><b>${esc(r.nama)}</b></td></tr>
+      <tr><td>Tempat, Tanggal Lahir</td><td>:</td><td>${esc(r.tempat_tanggal_lahir || '-')} &nbsp;&nbsp;&nbsp; Umur : ${esc(r.umur || '-')}</td></tr>
+      <tr><td>Alamat</td><td>:</td><td>${esc(r.alamat || '-')}</td></tr>
+      <tr><td>Pekerjaan</td><td>:</td><td>${esc(r.pekerjaan || '-')}</td></tr>
+    </table>
+    <p style="margin:18px 0;">Diberikan istirahat sakit selama <b>${esc(r.lama_hari)} (${esc(r.terbilang)}) hari</b> terhitung mulai tanggal <b>${formatDateID(r.tanggal_mulai)}</b> sampai dengan tanggal <b>${formatDateID(r.tanggal_sampai)}</b>.</p>
+    <p>Demikian surat ini diberikan untuk diketahui dan dipergunakan sebagaimana mestinya.</p>
+    <div class="doc-footer-grid">
+      <div class="doc-sign">
+        <div>${esc(s.kota || 'Ciamis')}, ${formatDateID(r.tanggal_mulai)}</div>
+        <div>Dokter Pemeriksa,</div>
+        <div class="doc-sign-space"></div>
+        <div class="doc-sign-name">${esc(s.dokter_nama || 'dr. Irfan Aktori Abdillah')}</div>
+        <div class="doc-sign-meta">${esc(s.dokter_sip || '')}</div>
+      </div>
+    </div>
+  `;
+  showPrintModal(`Surat Keterangan Sakit — ${r.nama}`, html);
+};
+
+// ================= PASTE CEPAT BOSS BNN =================
+function parseBossRawText(raw) {
+  const lines = String(raw || '').split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  const getAfter = (labelRx) => {
+    for (let i = 0; i < lines.length; i++) {
+      if (labelRx.test(lines[i])) {
+        const inline = lines[i].replace(labelRx, '').replace(/^[:\s]+/, '').trim();
+        if (inline && !/^lihat dokumen/i.test(inline)) return inline;
+        if (lines[i + 1]) return lines[i + 1];
+      }
+    }
+    return '';
+  };
+  const nikRaw = getAfter(/^Nomor Identitas\s*\(NIK\)/i);
+  const nikMatch = nikRaw.match(/\d{12,20}/);
+  const tglRaw = getAfter(/^Tanggal Kunjungan/i);
+  let tglISO = '';
+  const tm = tglRaw.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})$/);
+  if (tm) tglISO = `${tm[3]}-${tm[2].padStart(2, '0')}-${tm[1].padStart(2, '0')}`;
+
+  const rawJenis = getAfter(/^Jenis Permohonan/i).toLowerCase();
+  const jenis = (rawJenis.includes('0') || rawJenis.includes('nol') || rawJenis.includes('gratis')) ? '0 Rupiah' : 'Regular';
+
+  return {
+    nama: getAfter(/^Nama$/i),
+    tempat_tanggal_lahir: getAfter(/^Tempat,\s*Tanggal Lahir$/i),
+    jenis_kelamin: getAfter(/^Jenis Kelamin$/i) || 'Laki-laki',
+    alamat: getAfter(/^Alamat$/i),
+    pekerjaan: getAfter(/^Pekerjaan$/i),
+    nik: nikMatch ? nikMatch[0] : nikRaw.replace(/Lihat Dokumen/gi, '').trim(),
+    no_ponsel: getAfter(/^Nomor Telepon$/i),
+    email: getAfter(/^Email$/i),
+    jenis_pemohon: jenis,
+    nomor_registrasi: getAfter(/^Nomor Registrasi$/i),
+    keperluan: getAfter(/^Keperluan$/i),
+    nomor_skhpn: getAfter(/^Nomor SKHPN$/i),
+    tanggal_registrasi: tglISO,
+    skrining_dast10: getAfter(/^Hasil Wawancara Klinis Menggunakan DAST-10/i) || 'Tidak Ditemukan Indikasi Masalah',
+  };
+}
+
+document.getElementById('btn-parse-boss-paste')?.addEventListener('click', () => {
+  const txt = document.getElementById('boss-paste-textarea').value;
+  if (!txt.trim()) return toast('Paste teks dari BOSS BNN terlebih dahulu');
+  const parsed = parseBossRawText(txt);
+  const form = document.getElementById('form-skhpn');
+  for (const [k, v] of Object.entries(parsed)) {
+    if (v && form.elements[k]) form.elements[k].value = v;
+  }
+  if (parsed.tanggal_registrasi) form.elements.tanggal_terbit.value = parsed.tanggal_registrasi;
+  if (parsed.tempat_tanggal_lahir) form.elements.umur.value = calcAgeFromTTL(parsed.tempat_tanggal_lahir);
+  document.getElementById('boss-paste-box').open = false;
+  toast('Form SKHPN terisi otomatis dari teks BOSS BNN!');
+});
+
+// ================= MODAL ARSIP DOKUMEN =================
+window.openArsipModal = async (skhpnId, nama) => {
+  document.getElementById('arsip-skhpn-id').value = skhpnId;
+  document.getElementById('modal-arsip-title').textContent = `Arsip Dokumen — ${nama}`;
+  openModal('modal-arsip');
+  await refreshArsipList(skhpnId);
+};
+
+async function refreshArsipList(skhpnId) {
+  const wrap = document.getElementById('arsip-list-wrap');
+  wrap.innerHTML = '<div style="color:var(--text-muted); font-size:13px;">Memuat arsip...</div>';
+  const rows = await api(`/api/skhpn/${skhpnId}/arsip`);
+  if (!rows.length) {
+    wrap.innerHTML = '<div style="padding:18px; text-align:center; background:var(--bg-surface-subtle); border-radius:10px; color:var(--text-muted); font-size:13px;">Belum ada dokumen arsip tersimpan. Kirim lewat Extension BOSS BNN atau upload manual di bawah.</div>';
+    return;
+  }
+  wrap.innerHTML = `
+    <table>
+      <thead>
+        <tr>
+          <th>Jenis Dokumen</th>
+          <th>Nama File</th>
+          <th style="text-align:right;">Aksi</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${rows.map((a) => `
+          <tr>
+            <td><b>${esc(a.jenis_dokumen)}</b></td>
+            <td class="mono" style="font-size:12px;">${esc(a.nama_file)}</td>
+            <td style="text-align:right; white-space:nowrap;">
+              <a class="btn btn-accent btn-sm" href="/api/arsip/${a.id}/file" target="_blank">Buka / Download</a>
+              <button class="btn btn-danger btn-sm" onclick="deleteArsip(${a.id}, ${skhpnId})">Hapus</button>
+            </td>
+          </tr>
+        `).join('')}
+      </tbody>
+    </table>
+  `;
+}
+
+window.deleteArsip = async (arsipId, skhpnId) => {
+  if (!confirm('Hapus file arsip ini?')) return;
+  await api(`/api/arsip/${arsipId}`, { method: 'DELETE' });
+  toast('Arsip dihapus');
+  await refreshArsipList(skhpnId);
+  if (state.currentView === 'skhpn') loadSkhpn();
+};
+
+document.getElementById('form-upload-arsip')?.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const skhpnId = document.getElementById('arsip-skhpn-id').value;
+  const file = document.getElementById('arsip-file-input').files[0];
+  if (!file) return;
+  const fd = new FormData();
+  fd.append('jenis_dokumen', document.getElementById('arsip-jenis-input').value);
+  fd.append('file', file);
+  try {
+    await api(`/api/skhpn/${skhpnId}/arsip`, { method: 'POST', body: fd });
+    document.getElementById('arsip-file-input').value = '';
+    toast('Dokumen arsip berhasil diupload!');
+    await refreshArsipList(skhpnId);
+    if (state.currentView === 'skhpn') loadSkhpn();
+  } catch (err) {
+    toast(err.message);
+  }
+});
+
+// ================= INIT =================
+(async function init() {
+  applyTheme(localStorage.getItem('skhpn_theme') || 'executive');
+  await loadSettings();
+  await loadDashboard();
+})();

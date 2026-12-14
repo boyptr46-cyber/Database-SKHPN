@@ -1,0 +1,12 @@
+node_modules/
+data/*.db
+data/*.db-wal
+data/*.db-shm
+data/arsip/
+uploads/*
+!uploads/.gitkeep
+*.xlsm
+*.xlsx
+*.xls
+.DS_Store
+*.log
