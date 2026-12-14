@@ -74,6 +74,11 @@
           <span>Daftar Layanan SKHPN</span>
         </button>
 
+        <button class="nav-item" data-view="master" id="nav-master">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="m16 11 2 2 4-4"/></svg>
+          <span>Master Penandatangan</span>
+        </button>
+
         <button class="nav-item" data-view="laporan" id="nav-laporan">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
           <span>Laporan &amp; Excel</span>
@@ -405,9 +410,10 @@
               <input type="date" class="input" id="alat-filter-sampai" style="width:auto;" title="Sampai Tanggal" />
               <button class="btn btn-outline btn-sm" id="btn-alat-reset-tgl" title="Reset Filter Periode">Reset</button>
             </div>
-            <div style="display:flex; gap:8px;">
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
               <button class="btn btn-outline" id="btn-export-alat-filtered">Export Excel</button>
-              <button class="btn btn-outline" id="btn-export-alat-pdf-filtered">Export PDF</button>
+              <button class="btn btn-outline" id="btn-export-alat-pdf-a4">PDF A4</button>
+              <button class="btn btn-outline" id="btn-export-alat-pdf-f4">PDF F4</button>
               <button class="btn btn-primary" id="btn-add-alat">+ Catat Mutasi Alat</button>
             </div>
           </div>
@@ -476,7 +482,8 @@
             <div style="display:flex; gap:8px; flex-wrap:wrap;">
               <button class="btn btn-outline" id="btn-layanan-sync" title="Ambil jumlah layanan harian otomatis dari Database SKHPN pada bulan terpilih">Sinkron dari SKHPN</button>
               <button class="btn btn-outline" id="btn-export-layanan-excel">Export Excel</button>
-              <button class="btn btn-primary" id="btn-export-layanan-pdf">Export PDF</button>
+              <button class="btn btn-primary" id="btn-export-layanan-pdf-a4">PDF A4</button>
+              <button class="btn btn-primary" id="btn-export-layanan-pdf-f4">PDF F4</button>
             </div>
           </div>
 
@@ -529,7 +536,7 @@
           <div class="card">
             <div class="card-header">
               <h2 class="card-title">Tabel Daftar Layanan SKHPN</h2>
-              <span style="font-size:12px; color:var(--text-muted);">Kolom Tanda Tangan otomatis tersedia di hasil Export PDF</span>
+              <span style="font-size:12px; color:var(--text-muted);">Kolom Tanda Tangan + TTD Admin &amp; Dokter otomatis di Export PDF A4 / F4</span>
             </div>
             <div class="table-wrap">
               <table>
@@ -552,6 +559,84 @@
                     <td colspan="3"></td>
                   </tr>
                 </tfoot>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW: DATA MASTER PENANDATANGAN (DOKTER & ADMIN) -->
+        <section class="view-panel" id="view-master">
+          <div class="kpi-grid" style="grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); margin-bottom:18px;">
+            <div class="card" style="padding:18px 20px;">
+              <div style="font-size:11px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; color:var(--text-muted); margin-bottom:6px;">Dokter Pemeriksa Aktif (TTD Kanan)</div>
+              <div style="font-size:17px; font-weight:700; color:var(--text-primary);" id="master-active-dokter-nama">-</div>
+              <div style="font-size:13px; color:var(--text-secondary); margin-top:2px;" id="master-active-dokter-jabatan">-</div>
+              <div style="font-size:12px; color:var(--text-muted); margin-top:4px;" class="mono" id="master-active-dokter-sipp">-</div>
+            </div>
+            <div class="card" style="padding:18px 20px;">
+              <div style="font-size:11px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; color:var(--text-muted); margin-bottom:6px;">Admin Penandatangan Aktif (TTD Kiri)</div>
+              <div style="font-size:17px; font-weight:700; color:var(--text-primary);" id="master-active-admin-nama">-</div>
+              <div style="font-size:13px; color:var(--text-secondary); margin-top:2px;" id="master-active-admin-jabatan">-</div>
+              <div style="font-size:12px; color:var(--text-muted); margin-top:4px;" class="mono" id="master-active-admin-sipp">-</div>
+            </div>
+          </div>
+
+          <div class="card" style="margin-bottom:18px;">
+            <div class="card-header">
+              <h2 class="card-title" id="master-form-title">Tambah / Edit Data Master Penandatangan</h2>
+              <span style="font-size:12px; color:var(--text-muted);">Perubahan penandatangan aktif otomatis berlaku di semua PDF &amp; Surat</span>
+            </div>
+            <div style="padding:16px 20px;">
+              <form id="form-master" style="display:grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap:12px; align-items:end;">
+                <input type="hidden" name="id" id="master-edit-id" />
+                <div class="form-group" style="margin:0;">
+                  <label class="form-label">Peran Tanda Tangan</label>
+                  <select class="select" name="peran" id="master-input-peran" required>
+                    <option value="Dokter">Dokter (TTD Kanan)</option>
+                    <option value="Admin">Admin (TTD Kiri)</option>
+                  </select>
+                </div>
+                <div class="form-group" style="margin:0;">
+                  <label class="form-label">Nama Lengkap &amp; Gelar</label>
+                  <input type="text" class="input" name="nama" id="master-input-nama" placeholder="dr. Nama Dokter / Nama Admin" required />
+                </div>
+                <div class="form-group" style="margin:0;">
+                  <label class="form-label">Jabatan di Atas TTD</label>
+                  <input type="text" class="input" name="jabatan" id="master-input-jabatan" placeholder="Dokter Pemeriksa / Admin Layanan SKHPN" />
+                </div>
+                <div class="form-group" style="margin:0;">
+                  <label class="form-label">No. SIP / SIPP / NIP (di bawah nama)</label>
+                  <input type="text" class="input" name="no_sipp" id="master-input-sipp" placeholder="SIP. ... / SIPP. ... / NIP. ..." />
+                </div>
+                <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+                  <label style="display:inline-flex; align-items:center; gap:6px; font-size:13px; cursor:pointer;">
+                    <input type="checkbox" id="master-input-aktif" name="aktif" checked />
+                    <span>Jadikan Aktif</span>
+                  </label>
+                  <button type="submit" class="btn btn-primary" id="btn-master-submit">Simpan</button>
+                  <button type="button" class="btn btn-outline" id="btn-master-cancel" style="display:none;">Batal</button>
+                </div>
+              </form>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h2 class="card-title">Daftar Master Dokter &amp; Admin Penandatangan</h2>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th style="width:110px;">Peran</th>
+                    <th>Nama Lengkap</th>
+                    <th>Jabatan</th>
+                    <th>No. SIP / SIPP / NIP</th>
+                    <th style="width:110px;">Status</th>
+                    <th style="width:220px;">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody id="master-table-body"></tbody>
               </table>
             </div>
           </div>

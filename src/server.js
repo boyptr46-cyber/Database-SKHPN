@@ -907,43 +907,100 @@ app.get('/api/rekap-alat', (req, res) => {
   });
 });
 
+function getPaperConfig(paperParam) {
+  const isF4 = String(paperParam || 'A4').toUpperCase() === 'F4';
+  return {
+    paper: isF4 ? 'F4' : 'A4',
+    size: isF4 ? [609.45, 935.43] : [595.28, 841.89],
+  };
+}
+
+function drawOfficialKop(doc, settings, startX, pageWidth, kopY = 28) {
+  const logoBnn = path.join(__dirname, '..', 'public', 'assets', 'logo-bnn.png');
+  const logoKlinik = path.join(__dirname, '..', 'public', 'assets', 'logo-klinik.png');
+  if (fs.existsSync(logoBnn)) doc.image(logoBnn, startX, kopY, { fit: [50, 50] });
+  if (fs.existsSync(logoKlinik)) doc.image(logoKlinik, startX + pageWidth - 50, kopY, { fit: [50, 50] });
+
+  doc.font('Helvetica-Bold').fontSize(12.5).fillColor('#0B2545')
+    .text(settings.nama_instansi || 'KLINIK PRATAMA "BNNK CIAMIS"', startX + 58, kopY + 1, { width: pageWidth - 116, align: 'center' });
+  doc.font('Helvetica-Bold').fontSize(8.5).fillColor('#1E3A5F')
+    .text(settings.sub_instansi || 'BADAN NARKOTIKA NASIONAL KABUPATEN CIAMIS', startX + 58, kopY + 16, { width: pageWidth - 116, align: 'center' });
+  doc.font('Helvetica').fontSize(8).fillColor('#475569')
+    .text(settings.alamat || 'Jalan Mr. Iwa Kusumasumantri Blok. 12 Kertasari Ciamis 46213', startX + 58, kopY + 28, { width: pageWidth - 116, align: 'center' })
+    .text(`Telp: ${settings.telepon || '(0265) 771899'}  |  e-mail: ${settings.email || 'klinikpratamabnnkciamis@gmail.com'}`, startX + 58, kopY + 39, { width: pageWidth - 116, align: 'center' });
+
+  const lineY = kopY + 55;
+  doc.lineWidth(1.8).strokeColor('#0B2545').moveTo(startX, lineY).lineTo(startX + pageWidth, lineY).stroke();
+  doc.lineWidth(0.6).strokeColor('#0B2545').moveTo(startX, lineY + 3).lineTo(startX + pageWidth, lineY + 3).stroke();
+  return lineY + 12;
+}
+
+function drawDualSignatureBlock(doc, settings, startX, pageWidth, signY) {
+  const colW = 220;
+  const leftX = startX + 6;
+  const rightX = startX + pageWidth - colW - 6;
+  const todayStr = formatTanggalLengkapID(new Date().toISOString().slice(0, 10));
+
+  // Kiri: Admin / Penanggung Jawab Administrasi
+  doc.font('Helvetica').fontSize(8.8).fillColor('#111827')
+    .text('Mengetahui,', leftX, signY, { width: colW, align: 'center', lineBreak: false })
+    .text(`${settings.admin_jabatan || 'Admin Layanan SKHPN'},`, leftX, signY + 13, { width: colW, align: 'center', lineBreak: false });
+  doc.font('Helvetica-Bold').fontSize(9).fillColor('#0B2545')
+    .text(settings.admin_nama || 'Admin Klinik Pratama BNNK Ciamis', leftX, signY + 60, { width: colW, align: 'center', underline: true, lineBreak: false });
+  if (settings.admin_sip) {
+    doc.font('Helvetica').fontSize(7.8).fillColor('#475569')
+      .text(settings.admin_sip, leftX, signY + 74, { width: colW, align: 'center', lineBreak: false });
+  }
+
+  // Kanan: Dokter Pemeriksa
+  doc.font('Helvetica').fontSize(8.8).fillColor('#111827')
+    .text(`${settings.kota || 'Ciamis'}, ${todayStr}`, rightX, signY, { width: colW, align: 'center', lineBreak: false })
+    .text(`${settings.dokter_jabatan || 'Dokter Pemeriksa'},`, rightX, signY + 13, { width: colW, align: 'center', lineBreak: false });
+  doc.font('Helvetica-Bold').fontSize(9).fillColor('#0B2545')
+    .text(settings.dokter_nama || 'dr. Irfan Aktori Abdillah', rightX, signY + 60, { width: colW, align: 'center', underline: true, lineBreak: false });
+  if (settings.dokter_sip) {
+    doc.font('Helvetica').fontSize(7.8).fillColor('#475569')
+      .text(settings.dokter_sip, rightX, signY + 74, { width: colW, align: 'center', lineBreak: false });
+  }
+}
+
 app.get('/api/export/rekap-alat/pdf', (req, res) => {
-  const { jenis = '', dari = '', sampai = '', bulan = '' } = req.query;
+  const { jenis = '', dari = '', sampai = '', bulan = '', paper = 'A4' } = req.query;
   const result = buildRekapAlatData({ jenis, dari, sampai, bulan });
   const settings = getSettingsMap();
+  const paperCfg = getPaperConfig(paper);
 
   const tagJenis = jenis ? `_${jenis.replace(/\s+/g, '_')}` : '';
   const tagPeriode = bulan ? `_${bulan}` : (dari || sampai ? `_${dari || 'awal'}_sd_${sampai || 'akhir'}` : '');
-  const filename = `Rekapan_Alat_Tes_Urine${tagJenis}${tagPeriode}_${new Date().toISOString().slice(0, 10)}.pdf`;
+  const filename = `Rekapan_Alat_Tes_Urine${tagJenis}${tagPeriode}_${paperCfg.paper}_${new Date().toISOString().slice(0, 10)}.pdf`;
   res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
   res.setHeader('Content-Type', 'application/pdf');
 
-  const doc = new PDFDocument({ size: 'A4', margin: 40, bufferPages: true });
+  const doc = new PDFDocument({ size: paperCfg.size, margin: 0, bufferPages: true });
   doc.pipe(res);
 
-  const pageWidth = doc.page.width - doc.page.margins.left - doc.page.margins.right;
-  const startX = doc.page.margins.left;
+  const startX = 38;
+  const pageWidth = doc.page.width - startX * 2;
+  const bottomLimit = doc.page.height - 46;
   const tahunJudul = bulan ? bulan.slice(0, 4) : (dari ? dari.slice(0, 4) : new Date().getFullYear());
 
-  // Header persis format Rekapan Alat Tes Urine Persediaan SKHPN
-  const drawRekapAlatTitle = (topY) => {
-    doc.font('Helvetica-Bold').fontSize(12.5).fillColor('#111827')
-      .text('Rekapan Alat Tes Urine Persediaan SKHPN', startX, topY, { width: pageWidth, align: 'center' });
-    doc.font('Helvetica-Bold').fontSize(12).fillColor('#111827')
-      .text(`Klinik Pratama BNNK Ciamis Tahun ${tahunJudul}`, startX, topY + 17, { width: pageWidth, align: 'center' });
+  const drawRekapAlatTop = (withKop = true) => {
+    let topY = withKop ? drawOfficialKop(doc, settings, startX, pageWidth, 26) : 32;
+    doc.font('Helvetica-Bold').fontSize(12).fillColor('#0B2545')
+      .text('REKAPAN ALAT TES URINE PERSEDIAAN SKHPN', startX, topY, { width: pageWidth, align: 'center' });
+    doc.font('Helvetica-Bold').fontSize(10).fillColor('#1E3A5F')
+      .text(`Klinik Pratama BNNK Ciamis Tahun ${tahunJudul}`, startX, topY + 16, { width: pageWidth, align: 'center' });
     const subParts = [];
     if (bulan) subParts.push(`Bulan : ${formatBulanLabelID(bulan)}`);
     else if (dari || sampai) subParts.push(`Periode : ${dari || '...'} s/d ${sampai || '...'}`);
     if (jenis) subParts.push(`Jenis Alat : ${jenis}`);
-    if (subParts.length) {
-      doc.font('Helvetica-Bold').fontSize(9.5).fillColor('#334155')
-        .text(subParts.join('   |   '), startX, topY + 35, { width: pageWidth, align: 'center' });
-      return topY + 52;
-    }
-    return topY + 40;
+    subParts.push(`Sisa Persediaan : ${result.saldo_akhir} Alat`);
+    doc.roundedRect(startX, topY + 32, pageWidth, 20, 4).fill('#F1F5F9');
+    doc.font('Helvetica-Bold').fontSize(8.5).fillColor('#0F172A')
+      .text(subParts.join('   •   '), startX + 8, topY + 37, { width: pageWidth - 16, align: 'center' });
+    return topY + 60;
   };
 
-  // 5 kolom persis seperti Excel REKAP ALAT (header oranye/peach #F4B084, border tegas hitam)
   const cols = [
     { key: 'tgl', label: 'Tanggal', width: 82, align: 'center' },
     { key: 'tambah', label: 'Jumlah\nPenambahan\nAlat', width: 88, align: 'center' },
@@ -953,20 +1010,20 @@ app.get('/api/export/rekap-alat/pdf', (req, res) => {
   ];
 
   function drawAlatHeader(topY) {
-    const headerH = 38;
+    const headerH = 36;
     let cx = startX;
     for (const c of cols) {
-      doc.rect(cx, topY, c.width, headerH).fillAndStroke('#F4B084', '#111827');
+      doc.rect(cx, topY, c.width, headerH).fillAndStroke('#F4B084', '#1E293B');
       const lines = c.label.split('\n');
-      const textTop = lines.length === 1 ? topY + 14 : (lines.length === 2 ? topY + 9 : topY + 4);
-      doc.font('Helvetica-Bold').fontSize(8.5).fillColor('#111827')
+      const textTop = lines.length === 1 ? topY + 13 : (lines.length === 2 ? topY + 8 : topY + 4);
+      doc.font('Helvetica-Bold').fontSize(8.4).fillColor('#0F172A')
         .text(c.label, cx + 4, textTop, { width: c.width - 8, align: 'center', lineGap: 1 });
       cx += c.width;
     }
     return topY + headerH;
   }
 
-  let y = drawRekapAlatTitle(36);
+  let y = drawRekapAlatTop(true);
   y = drawAlatHeader(y);
 
   const rows = result.printable_asc;
@@ -974,12 +1031,12 @@ app.get('/api/export/rekap-alat/pdf', (req, res) => {
   let totalPakai = 0;
 
   if (!rows.length) {
-    doc.rect(startX, y, pageWidth, 24).strokeColor('#111827').lineWidth(0.7).stroke();
+    doc.rect(startX, y, pageWidth, 24).strokeColor('#1E293B').lineWidth(0.6).stroke();
     doc.font('Helvetica-Oblique').fontSize(8.5).fillColor('#475569')
       .text('Belum ada data mutasi alat pada periode ini.', startX, y + 7, { width: pageWidth, align: 'center' });
     y += 24;
   } else {
-    rows.forEach((r) => {
+    rows.forEach((r, idx) => {
       const tambahVal = r.penambahan || 0;
       const pakaiVal = r.pemakaian || 0;
       totalTambah += tambahVal;
@@ -992,12 +1049,12 @@ app.get('/api/export/rekap-alat/pdf', (req, res) => {
         saldo: String(r.saldo),
         ket: r.keterangan || (pakaiVal ? 'terpakai' : (tambahVal ? 'tambah alat' : '')),
       };
-      doc.font('Helvetica').fontSize(8.8);
+      doc.font('Helvetica').fontSize(8.6);
       const ketW = cols[4].width - 10;
       const h = Math.max(20, doc.heightOfString(vals.ket || '-', { width: ketW }) + 8);
-      if (y + h > doc.page.height - 65) {
-        doc.addPage();
-        y = drawRekapAlatTitle(36);
+      if (y + h > bottomLimit - 24) {
+        doc.addPage({ size: paperCfg.size, margin: 0 });
+        y = drawRekapAlatTop(false);
         y = drawAlatHeader(y);
       }
 
@@ -1005,11 +1062,13 @@ app.get('/api/export/rekap-alat/pdf', (req, res) => {
       for (const c of cols) {
         const isYellowKet = c.key === 'ket' && tambahVal > 0;
         if (isYellowKet) {
-          doc.rect(cx, y, c.width, h).fillAndStroke('#FFFF00', '#111827');
+          doc.rect(cx, y, c.width, h).fillAndStroke('#FEF08A', '#1E293B');
+        } else if (idx % 2 === 1) {
+          doc.rect(cx, y, c.width, h).fillAndStroke('#F8FAFC', '#1E293B');
         } else {
-          doc.rect(cx, y, c.width, h).lineWidth(0.6).strokeColor('#111827').stroke();
+          doc.rect(cx, y, c.width, h).lineWidth(0.55).strokeColor('#1E293B').stroke();
         }
-        doc.font('Helvetica').fontSize(8.8).fillColor('#111827')
+        doc.font('Helvetica').fontSize(8.6).fillColor('#0F172A')
           .text(vals[c.key], cx + 4, y + 5, { width: c.width - 8, align: c.align });
         cx += c.width;
       }
@@ -1017,11 +1076,10 @@ app.get('/api/export/rekap-alat/pdf', (req, res) => {
     });
   }
 
-  // Baris Jumlah di bawah tabel
-  if (y + 24 > doc.page.height - 55) {
-    doc.addPage();
-    y = drawRekapAlatTitle(36);
-    y = drawAlatHeader(y);
+  // Baris Jumlah
+  if (y + 24 > bottomLimit) {
+    doc.addPage({ size: paperCfg.size, margin: 0 });
+    y = drawAlatHeader(36);
   }
   const sumVals = {
     tgl: 'Jumlah',
@@ -1032,24 +1090,24 @@ app.get('/api/export/rekap-alat/pdf', (req, res) => {
   };
   let scx = startX;
   for (const c of cols) {
-    doc.rect(scx, y, c.width, 22).fillAndStroke('#FDE9D9', '#111827');
-    doc.font('Helvetica-Bold').fontSize(9).fillColor('#111827')
+    doc.rect(scx, y, c.width, 22).fillAndStroke('#FDE9D9', '#1E293B');
+    doc.font('Helvetica-Bold').fontSize(8.8).fillColor('#0F172A')
       .text(sumVals[c.key], scx + 4, y + 6, { width: c.width - 8, align: c.align });
     scx += c.width;
   }
   y += 22;
 
-  // Ringkasan Log Pemakaian per Tanggal (jika ada data)
+  // Ringkasan Log Pemakaian per Tanggal
   const dailyAsc = result.rekap_harian.slice().reverse();
   if (dailyAsc.length) {
-    y += 18;
-    if (y + 65 > doc.page.height - 60) {
-      doc.addPage();
-      y = 40;
+    y += 16;
+    if (y + 60 > bottomLimit) {
+      doc.addPage({ size: paperCfg.size, margin: 0 });
+      y = 38;
     }
-    doc.font('Helvetica-Bold').fontSize(10).fillColor('#111827')
+    doc.font('Helvetica-Bold').fontSize(9.5).fillColor('#0B2545')
       .text('Ringkasan Log Pemakaian per Tanggal', startX, y);
-    y += 15;
+    y += 14;
 
     const dCols = [
       { key: 'no', label: 'No', width: 32, align: 'center' },
@@ -1062,18 +1120,18 @@ app.get('/api/export/rekap-alat/pdf', (req, res) => {
     const drawDailyHdr = (topY) => {
       let cx = startX;
       for (const c of dCols) {
-        doc.rect(cx, topY, c.width, 22).fillAndStroke('#F4B084', '#111827');
-        doc.font('Helvetica-Bold').fontSize(8.2).fillColor('#111827')
+        doc.rect(cx, topY, c.width, 21).fillAndStroke('#0B2545', '#0B2545');
+        doc.font('Helvetica-Bold').fontSize(8).fillColor('#FFFFFF')
           .text(c.label, cx + 3, topY + 6, { width: c.width - 6, align: 'center' });
         cx += c.width;
       }
-      return topY + 22;
+      return topY + 21;
     };
     y = drawDailyHdr(y);
     dailyAsc.forEach((d, idx) => {
-      if (y + 19 > doc.page.height - 55) {
-        doc.addPage();
-        y = drawDailyHdr(40);
+      if (y + 19 > bottomLimit) {
+        doc.addPage({ size: paperCfg.size, margin: 0 });
+        y = drawDailyHdr(38);
       }
       const dVals = {
         no: String(idx + 1),
@@ -1085,8 +1143,9 @@ app.get('/api/export/rekap-alat/pdf', (req, res) => {
       };
       let cx = startX;
       for (const c of dCols) {
-        doc.rect(cx, y, c.width, 19).lineWidth(0.5).strokeColor('#111827').stroke();
-        doc.font('Helvetica').fontSize(8.2).fillColor('#111827')
+        if (idx % 2 === 1) doc.rect(cx, y, c.width, 19).fillAndStroke('#F8FAFC', '#CBD5E1');
+        else doc.rect(cx, y, c.width, 19).lineWidth(0.5).strokeColor('#CBD5E1').stroke();
+        doc.font('Helvetica').fontSize(8.1).fillColor('#0F172A')
           .text(dVals[c.key], cx + 3, y + 5, { width: c.width - 6, align: c.align });
         cx += c.width;
       }
@@ -1094,26 +1153,18 @@ app.get('/api/export/rekap-alat/pdf', (req, res) => {
     });
   }
 
-  // Tanda Tangan
-  if (y + 95 > doc.page.height - 36) {
-    doc.addPage();
-    y = 45;
+  // Dual Signature Block (Admin Kiri + Dokter Kanan)
+  if (y + 106 > doc.page.height - 30) {
+    doc.addPage({ size: paperCfg.size, margin: 0 });
+    y = 40;
   }
-  const signX = startX + pageWidth - 210;
-  const signY = y + 18;
-  doc.font('Helvetica').fontSize(9).fillColor('#111827')
-    .text(`${settings.kota || 'Ciamis'}, ${formatTanggalLengkapID(new Date().toISOString().slice(0, 10))}`, signX, signY, { width: 210, align: 'center' })
-    .text('Dokter Pemeriksa,', signX, signY + 13, { width: 210, align: 'center' });
-  doc.font('Helvetica-Bold').fontSize(9)
-    .text(settings.dokter_nama || 'dr. Irfan Aktori Abdillah', signX, signY + 58, { width: 210, align: 'center', underline: true });
-  doc.font('Helvetica').fontSize(7.8).fillColor('#334155')
-    .text(settings.dokter_sip || '', signX, signY + 71, { width: 210, align: 'center' });
+  drawDualSignatureBlock(doc, settings, startX, pageWidth, y + 18);
 
   const range = doc.bufferedPageRange();
   for (let i = range.start; i < range.start + range.count; i++) {
     doc.switchToPage(i);
     doc.font('Helvetica').fontSize(7.5).fillColor('#64748B')
-      .text(`Halaman ${i + 1} dari ${range.count}`, startX, doc.page.height - 26, { width: pageWidth, align: 'right', lineBreak: false });
+      .text(`SIM-SKHPN Klinik Pratama BNNK Ciamis  •  ${paperCfg.paper}  •  Halaman ${i + 1} dari ${range.count}`, startX, doc.page.height - 22, { width: pageWidth, align: 'center', lineBreak: false });
   }
 
   doc.end();
@@ -1243,62 +1294,75 @@ app.post('/api/daftar-layanan/sync-skhpn', (req, res) => {
 });
 
 app.get('/api/export/daftar-layanan/pdf', (req, res) => {
-  const { bulan = '', tahun = '', petugas = '', jenis = '' } = req.query;
+  const { bulan = '', tahun = '', petugas = '', jenis = '', paper = 'A4' } = req.query;
   const { items, total_layanan } = queryDaftarLayanan({ bulan, tahun, petugas, jenis });
+  const settings = getSettingsMap();
+  const paperCfg = getPaperConfig(paper);
 
   const tagPeriode = bulan ? `_${bulan}` : (tahun ? `_${tahun}` : '');
   const tagJenis = jenis ? `_${jenis.replace(/\s+/g, '_')}` : '';
-  const filename = `Daftar_Layanan_SKHPN${tagJenis}${tagPeriode}_${new Date().toISOString().slice(0, 10)}.pdf`;
+  const filename = `Daftar_Layanan_SKHPN${tagJenis}${tagPeriode}_${paperCfg.paper}_${new Date().toISOString().slice(0, 10)}.pdf`;
   res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
   res.setHeader('Content-Type', 'application/pdf');
 
-  const doc = new PDFDocument({ size: 'A4', margin: 42, bufferPages: true });
+  const doc = new PDFDocument({ size: paperCfg.size, margin: 0, bufferPages: true });
   doc.pipe(res);
 
-  const pageWidth = doc.page.width - doc.page.margins.left - doc.page.margins.right;
-  const startX = doc.page.margins.left;
+  const startX = 38;
+  const pageWidth = doc.page.width - startX * 2;
+  const bottomLimit = doc.page.height - 42;
 
   const periodeLabel = bulan
     ? `BULAN : ${formatBulanLabelID(bulan).toUpperCase()}`
-    : (tahun ? `TAHUN : ${tahun}` : `PERIODE : SEMUA DATA`);
-  const extraSub = [jenis ? `JENIS : ${jenis.toUpperCase()}` : '', petugas ? `PETUGAS : ${petugas.toUpperCase()}` : ''].filter(Boolean).join('   |   ');
+    : (tahun ? `TAHUN : ${tahun}` : 'PERIODE : SEMUA DATA');
+  const extraParts = [
+    periodeLabel,
+    jenis ? `JENIS : ${jenis.toUpperCase()}` : '',
+    petugas ? `PETUGAS : ${petugas.toUpperCase()}` : '',
+    `TOTAL : ${total_layanan} LAYANAN`,
+  ].filter(Boolean);
 
   const cols = [
-    { key: 'no', label: 'NO', width: 42, align: 'center' },
-    { key: 'tgl', label: 'TANGGAL', width: 95, align: 'center' },
-    { key: 'petugas', label: 'NAMA PETUGAS', width: 138, align: 'center' },
-    { key: 'jumlah', label: 'JUMLAH\nLAYANAN', width: 98, align: 'center' },
-    { key: 'ttd', label: 'TANDA TANGAN', width: pageWidth - 373, align: 'center' },
+    { key: 'no', label: 'NO', width: 40, align: 'center' },
+    { key: 'tgl', label: 'TANGGAL', width: 96, align: 'center' },
+    { key: 'petugas', label: 'NAMA PETUGAS', width: 142, align: 'center' },
+    { key: 'jumlah', label: 'JUMLAH\nLAYANAN', width: 92, align: 'center' },
+    { key: 'ttd', label: 'TANDA TANGAN', width: pageWidth - 370, align: 'center' },
   ];
 
-  function drawLayananHeader(topY) {
-    doc.font('Helvetica-Bold').fontSize(12.5).fillColor('#111827')
+  function drawLayananTop(withKop = true) {
+    let topY = withKop ? drawOfficialKop(doc, settings, startX, pageWidth, 26) : 30;
+    doc.font('Helvetica-Bold').fontSize(12.5).fillColor('#0B2545')
       .text('DAFTAR LAYANAN SKHPN', startX, topY, { width: pageWidth, align: 'center' });
-    doc.font('Helvetica-Bold').fontSize(9.5).fillColor('#111827')
-      .text(periodeLabel + (extraSub ? `   |   ${extraSub}` : ''), startX, topY + 24, { width: pageWidth, align: 'left' });
+    doc.roundedRect(startX, topY + 20, pageWidth, 20, 4).fill('#F1F5F9');
+    doc.font('Helvetica-Bold').fontSize(8.5).fillColor('#0F172A')
+      .text(extraParts.join('   •   '), startX + 8, topY + 25, { width: pageWidth - 16, align: 'center' });
 
-    const hdrY = topY + 42;
+    const hdrY = topY + 48;
     const hdrH = 30;
     let cx = startX;
     for (const c of cols) {
-      doc.rect(cx, hdrY, c.width, hdrH).lineWidth(0.8).strokeColor('#111827').stroke();
+      doc.rect(cx, hdrY, c.width, hdrH).fillAndStroke('#0B2545', '#0B2545');
       const lines = c.label.split('\n');
       const textTop = lines.length === 1 ? hdrY + 10 : hdrY + 5;
-      doc.font('Helvetica-Bold').fontSize(9).fillColor('#111827')
+      doc.font('Helvetica-Bold').fontSize(8.6).fillColor('#FFFFFF')
         .text(c.label, cx + 4, textTop, { width: c.width - 8, align: 'center', lineGap: 1 });
       cx += c.width;
     }
     return hdrY + hdrH;
   }
 
-  let y = drawLayananHeader(38);
-  const rowH = 26;
-  const minRows = Math.max(items.length, 16);
+  let y = drawLayananTop(true);
+  const rowH = 24;
+  // Hitung jumlah baris pas agar 1 halaman muat rapi bersama blok tanda tangan (Admin + Dokter)
+  const signatureReserve = 128; // total row (26) + dual signature (102)
+  const maxRowsPage1 = Math.max(10, Math.floor((bottomLimit - y - signatureReserve) / rowH));
+  const totalRows = Math.max(items.length, Math.min(maxRowsPage1, paperCfg.paper === 'F4' ? 18 : 15));
 
-  for (let i = 0; i < minRows; i++) {
-    if (y + rowH > doc.page.height - 75) {
-      doc.addPage();
-      y = drawLayananHeader(38);
+  for (let i = 0; i < totalRows; i++) {
+    if (y + rowH > bottomLimit - 28) {
+      doc.addPage({ size: paperCfg.size, margin: 0 });
+      y = drawLayananTop(false);
     }
     const r = items[i];
     const vals = r
@@ -1313,40 +1377,133 @@ app.get('/api/export/daftar-layanan/pdf', (req, res) => {
 
     let cx = startX;
     for (const c of cols) {
-      doc.rect(cx, y, c.width, rowH).lineWidth(0.7).strokeColor('#111827').stroke();
+      if (i % 2 === 1) {
+        doc.rect(cx, y, c.width, rowH).fillAndStroke('#F8FAFC', '#334155');
+      } else {
+        doc.rect(cx, y, c.width, rowH).lineWidth(0.6).strokeColor('#334155').stroke();
+      }
       if (vals[c.key]) {
-        doc.font('Helvetica').fontSize(9.5).fillColor('#111827')
-          .text(vals[c.key], cx + 4, y + 8, { width: c.width - 8, align: c.align });
+        doc.font(c.key === 'petugas' || c.key === 'jumlah' ? 'Helvetica-Bold' : 'Helvetica')
+          .fontSize(9)
+          .fillColor('#0F172A')
+          .text(vals[c.key], cx + 4, y + 7, { width: c.width - 8, align: c.align, lineBreak: false });
       }
       cx += c.width;
     }
     y += rowH;
   }
 
-  // Baris JUMLAH LAYANAN persis seperti Excel DAFTAR PENERIMA LAYANA
-  if (y + 28 > doc.page.height - 45) {
-    doc.addPage();
-    y = drawLayananHeader(38);
+  // Baris Total JUMLAH LAYANAN
+  if (y + 28 > bottomLimit) {
+    doc.addPage({ size: paperCfg.size, margin: 0 });
+    y = drawLayananTop(false);
   }
   const leftSpan = cols[0].width + cols[1].width + cols[2].width;
-  doc.rect(startX, y, leftSpan, 26).lineWidth(0.9).strokeColor('#111827').stroke();
-  doc.font('Helvetica-Bold').fontSize(10).fillColor('#111827')
-    .text('JUMLAH LAYANAN', startX, y + 8, { width: leftSpan, align: 'center' });
+  doc.rect(startX, y, leftSpan, 25).fillAndStroke('#E2E8F0', '#0B2545');
+  doc.font('Helvetica-Bold').fontSize(9.5).fillColor('#0B2545')
+    .text('JUMLAH LAYANAN', startX, y + 7, { width: leftSpan, align: 'center', lineBreak: false });
 
-  doc.rect(startX + leftSpan, y, cols[3].width, 26).lineWidth(0.9).strokeColor('#111827').stroke();
-  doc.font('Helvetica-Bold').fontSize(10.5).fillColor('#111827')
-    .text(String(total_layanan), startX + leftSpan, y + 8, { width: cols[3].width, align: 'center' });
+  doc.rect(startX + leftSpan, y, cols[3].width, 25).fillAndStroke('#E2E8F0', '#0B2545');
+  doc.font('Helvetica-Bold').fontSize(10).fillColor('#0B2545')
+    .text(String(total_layanan), startX + leftSpan, y + 7, { width: cols[3].width, align: 'center', lineBreak: false });
 
-  doc.rect(startX + leftSpan + cols[3].width, y, cols[4].width, 26).lineWidth(0.9).strokeColor('#111827').stroke();
+  doc.rect(startX + leftSpan + cols[3].width, y, cols[4].width, 25).fillAndStroke('#E2E8F0', '#0B2545');
+  y += 25;
+
+  // Blok Tanda Tangan Ganda (Admin Kiri & Dokter Kanan)
+  if (y + 104 > doc.page.height - 26) {
+    doc.addPage({ size: paperCfg.size, margin: 0 });
+    y = 40;
+  }
+  drawDualSignatureBlock(doc, settings, startX, pageWidth, y + 18);
 
   const range = doc.bufferedPageRange();
   for (let i = range.start; i < range.start + range.count; i++) {
     doc.switchToPage(i);
     doc.font('Helvetica').fontSize(7.5).fillColor('#64748B')
-      .text(`Page ${i + 1} / ${range.count}`, startX, doc.page.height - 26, { width: pageWidth, align: 'right', lineBreak: false });
+      .text(`SIM-SKHPN Klinik Pratama BNNK Ciamis  •  ${paperCfg.paper}  •  Halaman ${i + 1} dari ${range.count}`, startX, doc.page.height - 20, { width: pageWidth, align: 'center', lineBreak: false });
   }
 
   doc.end();
+});
+
+// ======================== DATA MASTER PENANDATANGAN (DOKTER & ADMIN) ========================
+function syncMasterToSettings(row) {
+  if (!row || !row.aktif) return;
+  const upsert = db.prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value');
+  if (String(row.peran).toLowerCase() === 'admin') {
+    upsert.run('admin_nama', row.nama || '');
+    upsert.run('admin_jabatan', row.jabatan || 'Admin Layanan SKHPN');
+    upsert.run('admin_sip', row.no_sipp || '');
+  } else {
+    upsert.run('dokter_nama', row.nama || '');
+    upsert.run('dokter_jabatan', row.jabatan || 'Dokter Pemeriksa');
+    upsert.run('dokter_sip', row.no_sipp || '');
+  }
+}
+
+app.get('/api/master-penandatangan', (req, res) => {
+  const rows = db.prepare("SELECT * FROM master_penandatangan ORDER BY peran ASC, aktif DESC, id ASC").all();
+  res.json(rows);
+});
+
+app.post('/api/master-penandatangan', (req, res) => {
+  const b = req.body || {};
+  if (!b.nama) return res.status(400).json({ error: 'Nama wajib diisi' });
+  const peran = String(b.peran || 'Dokter').toLowerCase() === 'admin' ? 'Admin' : 'Dokter';
+  const jabatan = b.jabatan || (peran === 'Admin' ? 'Admin Layanan SKHPN' : 'Dokter Pemeriksa');
+  const aktif = b.aktif ? 1 : 0;
+  if (aktif) {
+    db.prepare('UPDATE master_penandatangan SET aktif = 0 WHERE peran = ?').run(peran);
+  }
+  const info = db.prepare(`
+    INSERT INTO master_penandatangan (peran, nama, jabatan, no_sipp, aktif)
+    VALUES (?, ?, ?, ?, ?)
+  `).run(peran, String(b.nama).trim(), String(jabatan).trim(), String(b.no_sipp || '').trim(), aktif);
+  const created = db.prepare('SELECT * FROM master_penandatangan WHERE id = ?').get(info.lastInsertRowid);
+  if (created.aktif) syncMasterToSettings(created);
+  res.status(201).json(created);
+});
+
+app.put('/api/master-penandatangan/:id', (req, res) => {
+  const b = req.body || {};
+  const existing = db.prepare('SELECT * FROM master_penandatangan WHERE id = ?').get(req.params.id);
+  if (!existing) return res.status(404).json({ error: 'Data penandatangan tidak ditemukan' });
+  const peran = b.peran ? (String(b.peran).toLowerCase() === 'admin' ? 'Admin' : 'Dokter') : existing.peran;
+  const aktif = b.aktif !== undefined ? (b.aktif ? 1 : 0) : existing.aktif;
+  if (aktif) {
+    db.prepare('UPDATE master_penandatangan SET aktif = 0 WHERE peran = ? AND id != ?').run(peran, existing.id);
+  }
+  db.prepare(`
+    UPDATE master_penandatangan
+    SET peran = ?, nama = ?, jabatan = ?, no_sipp = ?, aktif = ?
+    WHERE id = ?
+  `).run(
+    peran,
+    String(b.nama ?? existing.nama).trim(),
+    String(b.jabatan ?? existing.jabatan).trim(),
+    String(b.no_sipp ?? existing.no_sipp).trim(),
+    aktif,
+    existing.id
+  );
+  const updated = db.prepare('SELECT * FROM master_penandatangan WHERE id = ?').get(existing.id);
+  if (updated.aktif) syncMasterToSettings(updated);
+  res.json(updated);
+});
+
+app.post('/api/master-penandatangan/:id/aktif', (req, res) => {
+  const existing = db.prepare('SELECT * FROM master_penandatangan WHERE id = ?').get(req.params.id);
+  if (!existing) return res.status(404).json({ error: 'Data penandatangan tidak ditemukan' });
+  db.prepare('UPDATE master_penandatangan SET aktif = 0 WHERE peran = ?').run(existing.peran);
+  db.prepare('UPDATE master_penandatangan SET aktif = 1 WHERE id = ?').run(existing.id);
+  const updated = db.prepare('SELECT * FROM master_penandatangan WHERE id = ?').get(existing.id);
+  syncMasterToSettings(updated);
+  res.json(updated);
+});
+
+app.delete('/api/master-penandatangan/:id', (req, res) => {
+  db.prepare('DELETE FROM master_penandatangan WHERE id = ?').run(req.params.id);
+  res.json({ ok: true });
 });
 
 app.get('/api/export/daftar-layanan', (req, res) => {

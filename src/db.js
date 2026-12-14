@@ -134,6 +134,16 @@ db.exec(`
     created_at TEXT DEFAULT (datetime('now', 'localtime'))
   );
 
+  CREATE TABLE IF NOT EXISTS master_penandatangan (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    peran TEXT NOT NULL DEFAULT 'Dokter',
+    nama TEXT NOT NULL,
+    jabatan TEXT DEFAULT '',
+    no_sipp TEXT DEFAULT '',
+    aktif INTEGER DEFAULT 0,
+    created_at TEXT DEFAULT (datetime('now', 'localtime'))
+  );
+
   CREATE TABLE IF NOT EXISTS settings (
     key TEXT PRIMARY KEY,
     value TEXT
@@ -188,9 +198,13 @@ const defaultSettings = {
   telepon: '(0265) 771899 / Faximili : (0265) 775093',
   email: 'klinikpratamabnnkciamis@gmail.com / bnnkab_ciamis@bnn.go.id',
   kota: 'Ciamis',
+  dokter_jabatan: 'Dokter Pemeriksa',
   dokter_nama: 'dr. Irfan Aktori Abdillah',
   dokter_sip: 'SIP. 500.16.7.4/120.2/dr/DPMPTSP.03/CMS/III/2024',
   dokter_nip: 'NIP. 199112122024211002',
+  admin_jabatan: 'Admin Layanan SKHPN',
+  admin_nama: 'Admin Klinik Pratama BNNK Ciamis',
+  admin_sip: '',
   target_tahunan: '150',
   kode_skhpn: '3200-3207',
   arsip_dir: '',
@@ -199,6 +213,15 @@ const defaultSettings = {
 const insertSetting = db.prepare('INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)');
 for (const [k, v] of Object.entries(defaultSettings)) {
   insertSetting.run(k, v);
+}
+
+// Seed master_penandatangan once if empty
+const masterCount = db.prepare('SELECT COUNT(*) AS c FROM master_penandatangan').get().c;
+if (masterCount === 0) {
+  const getSet = (k, fb) => (db.prepare('SELECT value FROM settings WHERE key = ?').get(k)?.value ?? fb);
+  const insMaster = db.prepare('INSERT INTO master_penandatangan (peran, nama, jabatan, no_sipp, aktif) VALUES (?, ?, ?, ?, ?)');
+  insMaster.run('Dokter', getSet('dokter_nama', defaultSettings.dokter_nama), getSet('dokter_jabatan', 'Dokter Pemeriksa'), getSet('dokter_sip', defaultSettings.dokter_sip), 1);
+  insMaster.run('Admin', getSet('admin_nama', defaultSettings.admin_nama), getSet('admin_jabatan', 'Admin Layanan SKHPN'), getSet('admin_sip', ''), 1);
 }
 
 module.exports = db;

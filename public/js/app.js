@@ -8,6 +8,7 @@ const state = {
   alatList: [],
   labList: [],
   layananList: [],
+  masterList: [],
   currentView: 'dashboard',
 };
 
@@ -24,7 +25,8 @@ const VIEW_META = {
   sakit: ['Surat Keterangan Sakit', 'Input surat istirahat sakit dengan hitung hari & terbilang otomatis'],
   alat: ['Rekap Stok Alat Tes Urine', 'Pantau penambahan, pemakaian, dan saldo persediaan alat tes urine'],
   lab: ['Pemeriksaan Laboratorium', 'Catatan pemeriksaan GDS, Kolesterol, dan Asam Urat'],
-  layanan: ['Daftar Layanan SKHPN', 'Rekap jumlah layanan harian per petugas lengkap dengan Export PDF & kolom tanda tangan'],
+  layanan: ['Daftar Layanan SKHPN', 'Rekap jumlah layanan harian per petugas lengkap dengan Export PDF A4/F4 & tanda tangan'],
+  master: ['Data Master Penandatangan', 'Kelola daftar Dokter Pemeriksa, Admin Tanda Tangan, Jabatan, dan No. SIP / SIPP / NIP'],
   laporan: ['Laporan, Export/Import Excel & PDF', 'Download laporan Triwulan 1–4 / Tahunan (Excel & PDF), impor Excel, dan pengaturan'],
 };
 
@@ -123,6 +125,7 @@ function switchView(view) {
   if (view === 'sakit') loadSakit();
   if (view === 'alat') loadAlat();
   if (view === 'layanan') loadLayanan();
+  if (view === 'master') loadMaster();
   if (view === 'lab') loadLab();
   if (view === 'laporan') loadSettings();
 }
@@ -920,9 +923,13 @@ document.getElementById('btn-export-alat-filtered').addEventListener('click', ()
   window.location.href = `/api/export/rekap-alat${buildAlatQueryParams()}`;
 });
 
-document.getElementById('btn-export-alat-pdf-filtered')?.addEventListener('click', () => {
-  window.location.href = `/api/export/rekap-alat/pdf${buildAlatQueryParams()}`;
-});
+function exportAlatPdf(paper) {
+  const qs = buildAlatQueryParams();
+  const sep = qs ? '&' : '?';
+  window.location.href = `/api/export/rekap-alat/pdf${qs}${sep}paper=${paper}`;
+}
+document.getElementById('btn-export-alat-pdf-a4')?.addEventListener('click', () => exportAlatPdf('A4'));
+document.getElementById('btn-export-alat-pdf-f4')?.addEventListener('click', () => exportAlatPdf('F4'));
 
 document.getElementById('btn-add-alat').addEventListener('click', () => {
   const f = document.getElementById('form-alat');
@@ -1136,12 +1143,132 @@ document.getElementById('btn-layanan-sync')?.addEventListener('click', async () 
   }
 });
 
-document.getElementById('btn-export-layanan-pdf')?.addEventListener('click', () => {
-  window.location.href = `/api/export/daftar-layanan/pdf${buildLayananQueryParams()}`;
-});
+function exportLayananPdf(paper) {
+  const qs = buildLayananQueryParams();
+  const sep = qs ? '&' : '?';
+  window.location.href = `/api/export/daftar-layanan/pdf${qs}${sep}paper=${paper}`;
+}
+document.getElementById('btn-export-layanan-pdf-a4')?.addEventListener('click', () => exportLayananPdf('A4'));
+document.getElementById('btn-export-layanan-pdf-f4')?.addEventListener('click', () => exportLayananPdf('F4'));
 
 document.getElementById('btn-export-layanan-excel')?.addEventListener('click', () => {
   window.location.href = `/api/export/daftar-layanan${buildLayananQueryParams()}`;
+});
+
+// ================= DATA MASTER PENANDATANGAN =================
+function resetMasterForm() {
+  const f = document.getElementById('form-master');
+  if (!f) return;
+  f.reset();
+  document.getElementById('master-edit-id').value = '';
+  document.getElementById('master-input-aktif').checked = true;
+  document.getElementById('master-form-title').textContent = 'Tambah / Edit Data Master Penandatangan';
+  document.getElementById('btn-master-submit').textContent = 'Simpan';
+  document.getElementById('btn-master-cancel').style.display = 'none';
+}
+
+async function loadMaster() {
+  const rows = await api('/api/master-penandatangan');
+  state.masterList = rows || [];
+  await loadSettings();
+
+  const activeDokter = state.masterList.find((r) => r.peran === 'Dokter' && r.aktif);
+  const activeAdmin = state.masterList.find((r) => r.peran === 'Admin' && r.aktif);
+
+  document.getElementById('master-active-dokter-nama').textContent = activeDokter?.nama || state.settings.dokter_nama || '-';
+  document.getElementById('master-active-dokter-jabatan').textContent = activeDokter?.jabatan || state.settings.dokter_jabatan || 'Dokter Pemeriksa';
+  document.getElementById('master-active-dokter-sipp').textContent = activeDokter?.no_sipp || state.settings.dokter_sip || '(Belum diisi)';
+
+  document.getElementById('master-active-admin-nama').textContent = activeAdmin?.nama || state.settings.admin_nama || '-';
+  document.getElementById('master-active-admin-jabatan').textContent = activeAdmin?.jabatan || state.settings.admin_jabatan || 'Admin Layanan SKHPN';
+  document.getElementById('master-active-admin-sipp').textContent = activeAdmin?.no_sipp || state.settings.admin_sip || '(Opsional / belum diisi)';
+
+  const tbody = document.getElementById('master-table-body');
+  if (!state.masterList.length) {
+    tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding:24px; color:var(--text-muted);">Belum ada data master penandatangan.</td></tr>';
+    return;
+  }
+
+  tbody.innerHTML = state.masterList.map((r) => {
+    const peranBadge = r.peran === 'Admin'
+      ? '<span class="badge badge-warn">Admin (Kiri)</span>'
+      : '<span class="badge badge-info">Dokter (Kanan)</span>';
+    const statusBadge = r.aktif
+      ? '<span class="badge badge-ok">Aktif</span>'
+      : '<span class="badge" style="background:var(--bg-subtle); color:var(--text-muted);">Cadangan</span>';
+    return `
+      <tr>
+        <td>${peranBadge}</td>
+        <td class="cell-main">${esc(r.nama)}</td>
+        <td>${esc(r.jabatan || '-')}</td>
+        <td class="mono" style="font-size:12px;">${esc(r.no_sipp || '-')}</td>
+        <td>${statusBadge}</td>
+        <td>
+          <div class="btn-group">
+            ${r.aktif ? '' : `<button class="btn btn-primary btn-sm" onclick="setActiveMaster(${r.id})">Jadikan Aktif</button>`}
+            <button class="btn btn-outline btn-sm" onclick="editMaster(${r.id})">Edit</button>
+            <button class="btn btn-danger btn-sm" onclick="deleteMaster(${r.id})">Hapus</button>
+          </div>
+        </td>
+      </tr>
+    `;
+  }).join('');
+}
+
+window.editMaster = (id) => {
+  const item = state.masterList.find((x) => x.id === id);
+  if (!item) return;
+  document.getElementById('master-edit-id').value = item.id;
+  document.getElementById('master-input-peran').value = item.peran || 'Dokter';
+  document.getElementById('master-input-nama').value = item.nama || '';
+  document.getElementById('master-input-jabatan').value = item.jabatan || '';
+  document.getElementById('master-input-sipp').value = item.no_sipp || '';
+  document.getElementById('master-input-aktif').checked = !!item.aktif;
+  document.getElementById('master-form-title').textContent = `Edit ${item.peran}: ${item.nama}`;
+  document.getElementById('btn-master-submit').textContent = 'Update';
+  document.getElementById('btn-master-cancel').style.display = 'inline-flex';
+  document.getElementById('master-input-nama').focus();
+};
+
+window.setActiveMaster = async (id) => {
+  await api(`/api/master-penandatangan/${id}/aktif`, { method: 'POST' });
+  toast('Penandatangan aktif diperbarui untuk semua PDF & Surat');
+  loadMaster();
+};
+
+window.deleteMaster = async (id) => {
+  if (!confirm('Hapus data penandatangan ini dari Data Master?')) return;
+  await api(`/api/master-penandatangan/${id}`, { method: 'DELETE' });
+  toast('Data penandatangan dihapus');
+  loadMaster();
+};
+
+document.getElementById('btn-master-cancel')?.addEventListener('click', resetMasterForm);
+
+document.getElementById('form-master')?.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const f = e.target;
+  const editId = document.getElementById('master-edit-id').value;
+  const payload = {
+    peran: document.getElementById('master-input-peran').value,
+    nama: document.getElementById('master-input-nama').value,
+    jabatan: document.getElementById('master-input-jabatan').value,
+    no_sipp: document.getElementById('master-input-sipp').value,
+    aktif: document.getElementById('master-input-aktif').checked ? 1 : 0,
+  };
+  try {
+    if (editId) {
+      await api(`/api/master-penandatangan/${editId}`, { method: 'PUT', body: JSON.stringify(payload) });
+      toast('Data penandatangan diperbarui');
+    } else {
+      await api('/api/master-penandatangan', { method: 'POST', body: JSON.stringify(payload) });
+      toast('Data penandatangan ditambahkan');
+    }
+    resetMasterForm();
+    loadMaster();
+  } catch (err) {
+    toast(err.message);
+  }
 });
 
 // ================= PEMERIKSAAN LAB =================
