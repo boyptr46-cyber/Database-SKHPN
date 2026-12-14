@@ -49,10 +49,26 @@
     return '';
   }
 
+  function extractNikFromDom() {
+    const els = Array.from(document.querySelectorAll('label, strong, b, p, div, span, th, h6'));
+    for (const el of els) {
+      if (el.children.length > 2) continue;
+      if (!/Nomor Identitas\s*\(NIK\)/i.test(cleanText(el.textContent))) continue;
+      const box = el.closest('.form-group, .mb-3, .col, [class*="col-"], tr') || el.parentElement;
+      if (box) {
+        const m = cleanText(box.textContent).match(/\b\d{14,20}\b/);
+        if (m) return m[0];
+      }
+      if (el.nextElementSibling) {
+        const m = cleanText(el.nextElementSibling.textContent).match(/\b\d{14,20}\b/);
+        if (m) return m[0];
+      }
+    }
+    return '';
+  }
+
   function extractBossData() {
-    const nikRaw = getFieldByLabel([/^Nomor Identitas\s*\(NIK\)/i, /^NIK$/i]);
-    const nikMatch = nikRaw.match(/\d{12,20}/);
-    const nik = nikMatch ? nikMatch[0] : nikRaw.replace(/Lihat Dokumen/gi, '').trim();
+    const nik = extractNikFromDom();
 
     let noReg = getFieldByLabel([/^Nomor Registrasi$/i]);
     if (!noReg) {

@@ -803,12 +803,22 @@ tbody tr:hover { background: var(--bg-surface-subtle); }
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-shrink: 0;
+}
+
+.modal > form {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
 }
 
 .modal-body {
   padding: 20px 22px;
   overflow-y: auto;
   flex: 1;
+  min-height: 0;
 }
 
 .modal-footer {
@@ -819,6 +829,7 @@ tbody tr:hover { background: var(--bg-surface-subtle); }
   justify-content: flex-end;
   gap: 10px;
   background: var(--bg-surface-subtle);
+  flex-shrink: 0;
 }
 
 .form-grid {
