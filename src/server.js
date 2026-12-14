@@ -110,10 +110,25 @@ app.get('/api/stats', (req, res) => {
   }
   const byBulan = BULAN_ID.map((b) => ({ bulan: b, count: bulanMap[b.toLowerCase()] || 0 }));
 
-  const byKategori = db.prepare(`
+  const byKategoriRaw = db.prepare(`
     SELECT COALESCE(NULLIF(TRIM(kategori_pekerjaan), ''), 'Lain - Lain') as label, COUNT(*) as count
-    FROM skhpn GROUP BY label ORDER BY count DESC
+    FROM skhpn GROUP BY label
   `).all();
+  const KATEGORI_LIST = [
+    'Pekerjaan',
+    'Pendidikan',
+    'Kedinasan (ASN/TNI/Polri)',
+    'Kebijakan Perusahaan',
+    'Lain - Lain',
+  ];
+  const katMap = {};
+  for (const r of byKategoriRaw) {
+    katMap[r.label] = (katMap[r.label] || 0) + r.count;
+  }
+  const byKategori = KATEGORI_LIST.map((label) => ({ label, count: katMap[label] || 0 }));
+  for (const [label, count] of Object.entries(katMap)) {
+    if (!KATEGORI_LIST.includes(label)) byKategori.push({ label, count });
+  }
 
   const byGender = db.prepare(`
     SELECT COALESCE(NULLIF(TRIM(jenis_kelamin), ''), 'Lainnya') as label, COUNT(*) as count
@@ -125,10 +140,10 @@ app.get('/api/stats', (req, res) => {
     FROM skhpn GROUP BY label ORDER BY count DESC
   `).all();
 
-  const byJenis = db.prepare(`
-    SELECT COALESCE(NULLIF(TRIM(jenis_pemohon), ''), 'Regular') as label, COUNT(*) as count
-    FROM skhpn GROUP BY label ORDER BY count DESC
-  `).all();
+  const byJenis = [
+    { label: 'Regular', count: totalRegular },
+    { label: '0 Rupiah', count: total0Rupiah },
+  ];
 
   const recentSkhpn = db.prepare('SELECT * FROM skhpn ORDER BY id DESC LIMIT 6').all();
 
