@@ -897,6 +897,10 @@
               <label class="form-label">Pekerjaan</label>
               <input class="input" name="pekerjaan" placeholder="Pegawai Negeri Sipil / Swasta / dll" />
             </div>
+            <div class="form-group full">
+              <label class="form-label">Diagnosa Dokter</label>
+              <input class="input" name="diagnosa" placeholder="Misal: ISPA / Febris / Obs. Dyspepsia / kelelahan fisik" />
+            </div>
             <div class="form-group">
               <label class="form-label">Tanggal Mulai Istirahat</label>
               <input class="input" type="date" name="tanggal_mulai" required />
@@ -1044,10 +1048,14 @@
 
   <!-- MODAL: PRINT PREVIEW -->
   <div class="modal-backdrop" id="modal-print">
-    <div class="modal modal-lg">
-      <div class="modal-header no-print">
+    <div class="modal modal-lg" style="max-width:960px;">
+      <div class="modal-header no-print" style="flex-wrap:wrap; gap:10px;">
         <h3 id="print-modal-title">Pratinjau Dokumen</h3>
-        <div style="display:flex; gap:8px;">
+        <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+          <div class="theme-switcher" role="group" aria-label="Ukuran Kertas">
+            <button type="button" class="theme-btn active" data-paper-size="A4" onclick="setPrintPaper('A4')">Kertas A4</button>
+            <button type="button" class="theme-btn" data-paper-size="F4" onclick="setPrintPaper('F4')">Kertas F4</button>
+          </div>
           <button class="btn btn-primary" onclick="window.print()">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
             Print
@@ -1059,7 +1067,7 @@
           <button class="btn btn-outline btn-sm" onclick="closeModal('modal-print')">✕</button>
         </div>
       </div>
-      <div class="modal-body" id="print-content-area"></div>
+      <div class="modal-body" id="print-content-area" style="background:#e2e8f0; padding:24px;"></div>
     </div>
   </div>
 

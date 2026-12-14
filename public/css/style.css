@@ -876,26 +876,72 @@ tbody tr:hover { background: var(--bg-surface-subtle); }
   background: #0d5c4a;
 }
 
-/* ================= PRINT PREVIEW & PAPER ================= */
+/* ================= PRINT PREVIEW & PAPER (A4 / F4 PRESISI) ================= */
 .print-paper {
   background: #ffffff;
-  color: #000000;
+  color: #0f172a;
   font-family: 'Times New Roman', Times, serif;
-  padding: 28px 36px;
-  border: 1px solid #cbd5e1;
-  border-radius: 6px;
-  line-height: 1.45;
+  width: 210mm;
+  min-height: 280mm;
+  margin: 0 auto;
+  padding: 10mm;
+  box-shadow: 0 8px 30px rgba(11, 37, 69, 0.14);
+  line-height: 1.48;
   font-size: 13.5px;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+.print-paper.paper-f4 {
+  width: 215mm;
+  min-height: 315mm;
+}
+
+.paper-frame {
+  border: 2px solid #0b2545;
+  padding: 4px;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.paper-frame-inner {
+  border: 1px solid #cbd5e1;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  padding: 0 24px 18px;
+}
+
+.paper-ribbon {
+  height: 6px;
+  margin: 0 -24px 16px;
+  background: linear-gradient(90deg, #0b2545 0%, #0b2545 72%, #0f8b6d 72%, #0f8b6d 100%);
 }
 
 .kop-surat {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
-  border-bottom: 3px double #000;
+  gap: 14px;
+  border-bottom: 2.5px solid #0b2545;
   padding-bottom: 10px;
-  margin-bottom: 18px;
+  margin-bottom: 4px;
+  position: relative;
+}
+
+.kop-surat::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -5px;
+  height: 1px;
+  background: #0f8b6d;
 }
 
 .kop-surat img {
@@ -909,69 +955,155 @@ tbody tr:hover { background: var(--bg-surface-subtle); }
   flex: 1;
 }
 
+.kop-kicker {
+  font-family: 'Inter', sans-serif;
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.9px;
+  color: #0f8b6d;
+  text-transform: uppercase;
+  margin-bottom: 2px;
+}
+
 .kop-title {
-  font-size: 16px;
+  font-size: 18px;
   font-weight: 700;
   letter-spacing: 0.3px;
   margin: 0;
-  color: #000;
+  color: #0b2545;
 }
 
 .kop-sub {
-  font-size: 12px;
-  margin: 2px 0 0;
-  color: #111;
+  font-size: 11.5px;
+  margin: 1px 0 0;
+  color: #334155;
 }
 
 .doc-heading {
   text-align: center;
-  margin: 14px 0 18px;
+  margin: 20px 0 16px;
 }
 
 .doc-heading h2 {
   font-family: 'Times New Roman', Times, serif;
-  font-size: 16px;
+  font-size: 17px;
   font-weight: 700;
-  text-decoration: underline;
   text-transform: uppercase;
-  color: #000;
+  color: #0b2545;
+  margin: 0;
+}
+
+.doc-heading-bar {
+  width: 140px;
+  height: 2px;
+  background: #0f8b6d;
+  margin: 5px auto 6px;
 }
 
 .doc-heading .doc-no {
-  font-size: 13px;
-  margin-top: 3px;
+  font-family: 'Inter', sans-serif;
+  font-size: 11.5px;
+  color: #475569;
+}
+
+.doc-id-card {
+  background: #f8fafc;
+  border: 1px solid #cbd5e1;
+  border-radius: 7px;
+  padding: 12px 16px;
+  margin: 10px 0 16px;
 }
 
 .doc-table {
   width: 100%;
   border-collapse: collapse;
-  margin: 10px 0 16px;
+  margin: 0;
 }
 
 .doc-table td {
-  padding: 4px 6px;
+  padding: 3.5px 4px;
   border: none;
   vertical-align: top;
-  color: #000;
+  color: #0f172a;
   font-size: 13.5px;
+}
+
+.doc-table td:first-child {
+  color: #334155;
+}
+
+.doc-section-kicker {
+  font-family: 'Inter', sans-serif;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  color: #0b2545;
+  margin: 4px 0 6px;
+  text-transform: uppercase;
+}
+
+.doc-vitals-grid {
+  width: 100%;
+  border-collapse: collapse;
+  margin-bottom: 16px;
+  font-size: 12.5px;
+}
+
+.doc-vitals-grid td {
+  border: 1px solid #cbd5e1;
+  padding: 6px 10px;
+  color: #0f172a;
+}
+
+.doc-vitals-grid tr:nth-child(odd) td {
+  background: #f8fafc;
 }
 
 .doc-result-box {
   text-align: center;
+  font-family: 'Inter', sans-serif;
   font-size: 16px;
-  font-weight: 700;
-  padding: 10px 14px;
-  margin: 14px auto;
-  border: 1.5px solid #000;
+  font-weight: 800;
+  padding: 11px 16px;
+  margin: 12px auto 16px;
+  border: 1.8px solid #0f8b6d;
+  background: #ecfdf5;
+  color: #065f46;
+  border-radius: 7px;
   max-width: 440px;
+  letter-spacing: 0.6px;
+}
+
+.doc-result-box.danger {
+  border-color: #dc2626;
+  background: #fef2f2;
+  color: #991b1b;
+}
+
+.doc-diagnosa-card {
+  background: #fffbeb;
+  border: 1.2px solid #d97706;
+  border-radius: 7px;
+  padding: 12px 16px;
+  margin: 12px 0 16px;
+}
+
+.doc-diagnosa-title {
+  font-family: 'Inter', sans-serif;
+  font-size: 10px;
+  font-weight: 700;
   letter-spacing: 0.5px;
+  color: #92400e;
+  margin-bottom: 6px;
+  text-transform: uppercase;
 }
 
 .doc-footer-grid {
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
-  margin-top: 26px;
+  margin-top: auto;
+  padding-top: 24px;
   gap: 24px;
 }
 
@@ -982,7 +1114,7 @@ tbody tr:hover { background: var(--bg-surface-subtle); }
 .doc-vitals td {
   padding: 2px 6px;
   border: none;
-  color: #000;
+  color: #0f172a;
 }
 
 .doc-sign {
@@ -992,16 +1124,28 @@ tbody tr:hover { background: var(--bg-surface-subtle); }
 }
 
 .doc-sign-space {
-  height: 68px;
+  height: 70px;
 }
 
 .doc-sign-name {
   font-weight: 700;
   text-decoration: underline;
+  color: #0b2545;
 }
 
 .doc-sign-meta {
   font-size: 11.5px;
+  color: #334155;
+}
+
+.paper-bottom-footer {
+  margin-top: 18px;
+  padding-top: 8px;
+  border-top: 1px solid #cbd5e1;
+  text-align: center;
+  font-family: 'Inter', sans-serif;
+  font-size: 9.5px;
+  color: #64748b;
 }
 
 /* ================= REPORT GRID ================= */
@@ -1061,12 +1205,13 @@ tbody tr:hover { background: var(--bg-surface-subtle); }
   }
   .modal-body { padding: 0 !important; overflow: visible !important; }
   .print-paper {
-    border: none !important;
+    width: 100% !important;
+    min-height: 275mm !important;
     padding: 0 !important;
     box-shadow: none !important;
+    margin: 0 !important;
   }
-  @page {
-    size: A4 portrait;
-    margin: 15mm;
+  .print-paper.paper-f4 {
+    min-height: 308mm !important;
   }
 }

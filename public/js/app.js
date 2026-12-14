@@ -616,7 +616,7 @@ async function loadSakit() {
       <td class="mono" style="font-size:12px;">${esc(r.nomor_surat || '-')}</td>
       <td>
         <div class="cell-main">${esc(r.nama)}</div>
-        <div class="cell-sub">${esc(r.pekerjaan || '-')} • ${esc(r.umur || '-')}</div>
+        <div class="cell-sub">${esc(r.pekerjaan || '-')} • ${esc(r.umur || '-')}${r.diagnosa ? ` • Dx: <b>${esc(r.diagnosa)}</b>` : ''}</div>
       </td>
       <td>${formatDateID(r.tanggal_mulai)} s/d ${formatDateID(r.tanggal_sampai)}</td>
       <td><span class="badge badge-warn">${r.lama_hari} (${esc(r.terbilang)}) Hari</span></td>
@@ -913,13 +913,50 @@ document.getElementById('form-import-excel').addEventListener('submit', async (e
   }
 });
 
-// ================= PRINT TEMPLATES =================
+// ================= PRINT TEMPLATES (A4 / F4 PRESISI) =================
+let currentPrintPaper = localStorage.getItem('skhpn_paper') || 'A4';
+let currentPdfBaseUrl = '';
+
+function ensurePageStyleEl() {
+  let el = document.getElementById('dynamic-print-page-size');
+  if (!el) {
+    el = document.createElement('style');
+    el.id = 'dynamic-print-page-size';
+    document.head.appendChild(el);
+  }
+  return el;
+}
+
+window.setPrintPaper = (paper) => {
+  currentPrintPaper = paper === 'F4' ? 'F4' : 'A4';
+  localStorage.setItem('skhpn_paper', currentPrintPaper);
+  document.querySelectorAll('[data-paper-size]').forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.paperSize === currentPrintPaper);
+  });
+  const sheet = document.querySelector('#print-content-area .print-paper');
+  if (sheet) {
+    sheet.classList.toggle('paper-f4', currentPrintPaper === 'F4');
+  }
+  const footerPaper = document.querySelector('#print-content-area .paper-size-tag');
+  if (footerPaper) footerPaper.textContent = currentPrintPaper;
+
+  const pdfBtn = document.getElementById('btn-download-doc-pdf');
+  if (pdfBtn && currentPdfBaseUrl) {
+    pdfBtn.href = `${currentPdfBaseUrl}?paper=${currentPrintPaper}`;
+  }
+
+  ensurePageStyleEl().textContent = currentPrintPaper === 'F4'
+    ? '@media print { @page { size: 215mm 330mm; margin: 10mm; } }'
+    : '@media print { @page { size: 210mm 297mm; margin: 10mm; } }';
+};
+
 function buildKopSurat() {
   const s = state.settings;
   return `
     <div class="kop-surat">
       <img src="/assets/logo-bnn.png" alt="Logo BNN" />
       <div class="kop-center">
+        <div class="kop-kicker">${esc(s.sub_instansi || 'BADAN NARKOTIKA NASIONAL KABUPATEN CIAMIS')}</div>
         <div class="kop-title">${esc(s.nama_instansi || 'KLINIK PRATAMA "BNNK CIAMIS"')}</div>
         <div class="kop-sub">${esc(s.alamat || 'Jalan Mr. Iwa Kusumasumantri Blok. 12 Kertasari Ciamis 46213')}</div>
         <div class="kop-sub">Telepon : ${esc(s.telepon || '(0265) 771899 / Faximili : (0265) 775093')}</div>
@@ -930,18 +967,37 @@ function buildKopSurat() {
   `;
 }
 
+function wrapOfficialPaper(innerHtml) {
+  const s = state.settings;
+  return `
+    <div class="print-paper ${currentPrintPaper === 'F4' ? 'paper-f4' : ''}">
+      <div class="paper-frame">
+        <div class="paper-frame-inner">
+          <div class="paper-ribbon"></div>
+          ${innerHtml}
+          <div class="paper-bottom-footer">
+            ${esc(s.nama_instansi || 'Klinik Pratama BNNK Ciamis')} &nbsp;•&nbsp; Dokumen Resmi Pemeriksaan Kesehatan (<span class="paper-size-tag">${currentPrintPaper}</span>)
+          </div>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
 function showPrintModal(title, html, pdfUrl = '') {
+  currentPdfBaseUrl = pdfUrl || '';
   document.getElementById('print-modal-title').textContent = title;
-  document.getElementById('print-content-area').innerHTML = `<div class="print-paper">${html}</div>`;
+  document.getElementById('print-content-area').innerHTML = wrapOfficialPaper(html);
   const pdfBtn = document.getElementById('btn-download-doc-pdf');
   if (pdfBtn) {
     if (pdfUrl) {
-      pdfBtn.href = pdfUrl;
+      pdfBtn.href = `${pdfUrl}?paper=${currentPrintPaper}`;
       pdfBtn.style.display = 'inline-flex';
     } else {
       pdfBtn.style.display = 'none';
     }
   }
+  setPrintPaper(currentPrintPaper);
   openModal('modal-print');
 }
 
@@ -951,27 +1007,29 @@ window.printSkhpnForm = async (id) => {
   const s = state.settings;
   const html = `
     ${buildKopSurat()}
-    <div style="text-align:right; font-size:12.5px; margin-bottom:8px;">NO. URUT : <b>${esc(r.no_urut || '-')}</b> / Reg: ${esc(r.nomor_registrasi || '-')}</div>
-    <div class="doc-heading">
+    <div style="text-align:right; font-family:Inter,sans-serif; font-size:11px; color:#475569; margin-top:8px;">NO. URUT : <b>${esc(r.no_urut || '-')}</b> &nbsp;|&nbsp; NO. REG : <b>${esc(r.nomor_registrasi || '-')}</b></div>
+    <div class="doc-heading" style="margin-top:10px;">
       <h2>FORMULIR<br/>SURAT KETERANGAN HASIL PEMERIKSAAN NARKOTIKA</h2>
+      <div class="doc-heading-bar"></div>
     </div>
-    <p style="font-weight:700; margin-bottom:6px;">IDENTITAS DIRI</p>
-    <p style="margin-top:0;">Saya yang bertanda tangan di bawah ini :</p>
-    <table class="doc-table">
-      <tr><td style="width:190px;">Nama</td><td style="width:14px;">:</td><td><b>${esc(r.nama)}</b></td></tr>
-      <tr><td>NIK</td><td>:</td><td>${esc(r.nik || '-')}</td></tr>
-      <tr><td>Jenis Kelamin</td><td>:</td><td>${esc(r.jenis_kelamin || '-')}</td></tr>
-      <tr><td>Tempat, Tanggal Lahir</td><td>:</td><td>${esc(r.tempat_tanggal_lahir || '-')}</td></tr>
-      <tr><td>Alamat</td><td>:</td><td>${esc(r.alamat || '-')}</td></tr>
-      <tr><td>Pekerjaan</td><td>:</td><td>${esc(r.pekerjaan || '-')}</td></tr>
-      <tr><td>No. Telepon</td><td>:</td><td>${esc(r.no_ponsel || '-')}</td></tr>
-      <tr><td>Email</td><td>:</td><td>${esc(r.email || '-')}</td></tr>
-      <tr><td>Keperluan</td><td>:</td><td>${esc(r.keperluan || '-')}</td></tr>
-    </table>
-    <p>Dengan ini menyatakan bersedia diambil urine untuk keperluan pemeriksaan narkotika di Klinik Pratama BNN Kabupaten Ciamis, dan menyatakan bahwa data identitas yang saya berikan di atas adalah benar.</p>
+    <p style="margin:0 0 6px;">Saya yang bertanda tangan di bawah ini :</p>
+    <div class="doc-id-card">
+      <table class="doc-table">
+        <tr><td style="width:175px;">Nama Lengkap</td><td style="width:12px;">:</td><td><b>${esc(r.nama)}</b></td></tr>
+        <tr><td>NIK</td><td>:</td><td>${esc(r.nik || '-')}</td></tr>
+        <tr><td>Jenis Kelamin</td><td>:</td><td>${esc(r.jenis_kelamin || '-')}</td></tr>
+        <tr><td>Tempat, Tanggal Lahir</td><td>:</td><td>${esc(r.tempat_tanggal_lahir || '-')}</td></tr>
+        <tr><td>Alamat</td><td>:</td><td>${esc(r.alamat || '-')}</td></tr>
+        <tr><td>Pekerjaan</td><td>:</td><td>${esc(r.pekerjaan || '-')}</td></tr>
+        <tr><td>No. Telepon</td><td>:</td><td>${esc(r.no_ponsel || '-')}</td></tr>
+        <tr><td>Email</td><td>:</td><td>${esc(r.email || '-')}</td></tr>
+        <tr><td>Keperluan</td><td>:</td><td>${esc(r.keperluan || '-')}</td></tr>
+      </table>
+    </div>
+    <p style="text-align:justify;">Dengan ini menyatakan bersedia diambil urine untuk keperluan pemeriksaan narkotika di Klinik Pratama BNN Kabupaten Ciamis, dan menyatakan bahwa data identitas yang saya berikan di atas adalah benar.</p>
     <div class="doc-footer-grid">
       <div style="flex:1;">
-        <p style="font-weight:700; margin-bottom:8px;">Petugas Pemeriksa :</p>
+        <p style="font-weight:700; color:#0b2545; margin:0 0 8px;">Petugas Pemeriksa :</p>
         <table class="doc-vitals">
           <tr><td>1. Nama</td><td>: ________________________</td></tr>
           <tr><td>&nbsp;&nbsp;&nbsp;No. Identitas (KTP/NIP)</td><td>: ________________________</td></tr>
@@ -994,28 +1052,32 @@ window.printSkhpnForm = async (id) => {
 window.printSkhpnCert = async (id) => {
   const r = await api(`/api/skhpn/${id}`);
   const s = state.settings;
+  const isNeg = String(r.terindikasi || 'Tidak Terindikasi').toLowerCase().includes('tidak');
   const html = `
     ${buildKopSurat()}
     <div class="doc-heading">
       <h2>SURAT KETERANGAN HASIL PEMERIKSAAN NARKOTIKA</h2>
+      <div class="doc-heading-bar"></div>
       <div class="doc-no">Nomor : ${esc(r.nomor_skhpn || '-')}</div>
     </div>
-    <p>Yang bertanda tangan di bawah ini, Dokter Pemeriksa pada ${esc(s.nama_instansi || 'Klinik Pratama BNNK Ciamis')}, menerangkan bahwa telah dilakukan pemeriksaan fisik, wawancara skrining (DAST-10), dan tes urine terhadap :</p>
-    <table class="doc-table">
-      <tr><td style="width:190px;">Nama</td><td style="width:14px;">:</td><td><b>${esc(r.nama)}</b></td></tr>
-      <tr><td>NIK</td><td>:</td><td>${esc(r.nik || '-')}</td></tr>
-      <tr><td>Tempat, Tanggal Lahir</td><td>:</td><td>${esc(r.tempat_tanggal_lahir || '-')} (${esc(r.umur || '-')})</td></tr>
-      <tr><td>Jenis Kelamin</td><td>:</td><td>${esc(r.jenis_kelamin || '-')}</td></tr>
-      <tr><td>Pekerjaan</td><td>:</td><td>${esc(r.pekerjaan || '-')}</td></tr>
-      <tr><td>Alamat</td><td>:</td><td>${esc(r.alamat || '-')}</td></tr>
-      <tr><td>Keperluan</td><td>:</td><td>${esc(r.keperluan || '-')}</td></tr>
-    </table>
-    <p>Berdasarkan hasil pemeriksaan yang telah dilakukan pada tanggal ${formatDateID(r.tanggal_registrasi)}, yang bersangkutan dinyatakan :</p>
-    <div class="doc-result-box">
+    <p style="text-align:justify; margin:0 0 8px;">Yang bertanda tangan di bawah ini, Dokter Pemeriksa pada ${esc(s.nama_instansi || 'Klinik Pratama BNNK Ciamis')}, menerangkan bahwa telah dilakukan pemeriksaan fisik, wawancara skrining (DAST-10), dan tes urine terhadap :</p>
+    <div class="doc-id-card">
+      <table class="doc-table">
+        <tr><td style="width:175px;">Nama Lengkap</td><td style="width:12px;">:</td><td><b>${esc(r.nama)}</b></td></tr>
+        <tr><td>NIK</td><td>:</td><td>${esc(r.nik || '-')}</td></tr>
+        <tr><td>Tempat, Tanggal Lahir</td><td>:</td><td>${esc(r.tempat_tanggal_lahir || '-')} (${esc(r.umur || '-')})</td></tr>
+        <tr><td>Jenis Kelamin</td><td>:</td><td>${esc(r.jenis_kelamin || '-')}</td></tr>
+        <tr><td>Pekerjaan</td><td>:</td><td>${esc(r.pekerjaan || '-')}</td></tr>
+        <tr><td>Alamat</td><td>:</td><td>${esc(r.alamat || '-')}</td></tr>
+        <tr><td>Keperluan</td><td>:</td><td>${esc(r.keperluan || '-')}</td></tr>
+      </table>
+    </div>
+    <p style="margin:0 0 8px;">Berdasarkan hasil pemeriksaan yang telah dilakukan pada tanggal ${formatDateID(r.tanggal_registrasi)}, yang bersangkutan dinyatakan :</p>
+    <div class="doc-result-box ${isNeg ? '' : 'danger'}">
       ${esc((r.terindikasi || 'TIDAK TERINDIKASI').toUpperCase())} MENGGUNAKAN NARKOTIKA
     </div>
-    <p style="font-size:12.5px;"><b>Hasil Skrining DAST-10 :</b> ${esc(r.skrining_dast10 || 'Tidak Ditemukan Indikasi Masalah')}</p>
-    <p>Demikian Surat Keterangan Hasil Pemeriksaan Narkotika ini dibuat dengan sebenarnya untuk dapat dipergunakan sebagaimana mestinya.</p>
+    <p style="font-size:12.5px; margin:0 0 8px;"><b style="color:#0b2545;">Hasil Skrining DAST-10 :</b> ${esc(r.skrining_dast10 || 'Tidak Ditemukan Indikasi Masalah')}</p>
+    <p style="margin:0; color:#334155;">Demikian Surat Keterangan Hasil Pemeriksaan Narkotika ini dibuat dengan sebenarnya untuk dapat dipergunakan sebagaimana mestinya.</p>
     <div class="doc-footer-grid">
       <div class="doc-sign">
         <div>${esc(s.kota || 'Ciamis')}, ${formatDateID(r.tanggal_terbit || r.tanggal_registrasi)}</div>
@@ -1035,31 +1097,44 @@ window.printSuratSehat = (id) => {
   const r = state.sehatList.find((x) => x.id === id);
   if (!r) return;
   const s = state.settings;
+  const isSehat = !String(r.status_sehat || 'SEHAT').toUpperCase().includes('TIDAK');
   const html = `
     ${buildKopSurat()}
     <div class="doc-heading">
       <h2>SURAT KETERANGAN SEHAT</h2>
+      <div class="doc-heading-bar"></div>
       <div class="doc-no">Nomor : ${esc(r.nomor_surat || '-')}</div>
     </div>
-    <p>Dengan ini saya menerangkan bahwa :</p>
-    <table class="doc-table">
-      <tr><td style="width:185px;">Nama</td><td style="width:14px;">:</td><td><b>${esc(r.nama)}</b></td></tr>
-      <tr><td>Tempat, Tanggal Lahir</td><td>:</td><td>${esc(r.tempat_tanggal_lahir || '-')} &nbsp;&nbsp;&nbsp; Umur : ${esc(r.umur || '-')}</td></tr>
-      <tr><td>Alamat</td><td>:</td><td>${esc(r.alamat || '-')}</td></tr>
-      <tr><td>Pekerjaan</td><td>:</td><td>${esc(r.pekerjaan || '-')}</td></tr>
-    </table>
-    <p>Pada pemeriksaan saya hari ini menyatakan dalam keadaan :</p>
-    <div class="doc-result-box">${esc(r.status_sehat || 'SEHAT')}</div>
-    <p><b>Untuk keperluan :</b><br/>${esc(r.keperluan || '-')}</p>
-    <div class="doc-footer-grid">
-      <table class="doc-vitals">
-        <tr><td>Berat Badan</td><td>: ${esc(r.bb || '-')} Kg</td></tr>
-        <tr><td>Tinggi Badan</td><td>: ${esc(r.tb || '-')} Cm</td></tr>
-        <tr><td>TD</td><td>: ${esc(r.td || '-')} mmHg</td></tr>
-        <tr><td>Nadi</td><td>: ${esc(r.nadi || '-')} x/menit</td></tr>
-        <tr><td>Respirasi</td><td>: ${esc(r.respirasi || '-')} x/menit</td></tr>
-        <tr><td>Suhu</td><td>: ${esc(r.suhu || '-')} °C</td></tr>
+    <p style="text-align:justify; margin:0 0 8px;">Yang bertanda tangan di bawah ini, Dokter Pemeriksa pada Klinik Pratama BNN Kabupaten Ciamis, dengan ini menerangkan bahwa :</p>
+    <div class="doc-id-card">
+      <table class="doc-table">
+        <tr><td style="width:175px;">Nama Lengkap</td><td style="width:12px;">:</td><td><b>${esc(r.nama)}</b></td></tr>
+        <tr><td>Tempat, Tanggal Lahir</td><td>:</td><td>${esc(r.tempat_tanggal_lahir || '-')}</td></tr>
+        <tr><td>Umur</td><td>:</td><td>${esc(r.umur || '-')}</td></tr>
+        <tr><td>Pekerjaan</td><td>:</td><td>${esc(r.pekerjaan || '-')}</td></tr>
+        <tr><td>Alamat</td><td>:</td><td>${esc(r.alamat || '-')}</td></tr>
       </table>
+    </div>
+    <div class="doc-section-kicker">Hasil Pemeriksaan Fisik / Tanda Vital</div>
+    <table class="doc-vitals-grid">
+      <tr>
+        <td style="width:24%;">Berat Badan</td><td style="width:26%;"><b>: ${esc(r.bb || '-')} Kg</b></td>
+        <td style="width:24%;">Tinggi Badan</td><td style="width:26%;"><b>: ${esc(r.tb || '-')} Cm</b></td>
+      </tr>
+      <tr>
+        <td>Tekanan Darah (TD)</td><td><b>: ${esc(r.td || '-')} mmHg</b></td>
+        <td>Denyut Nadi</td><td><b>: ${esc(r.nadi || '-')} x/menit</b></td>
+      </tr>
+      <tr>
+        <td>Respirasi</td><td><b>: ${esc(r.respirasi || '-')} x/menit</b></td>
+        <td>Suhu Tubuh</td><td><b>: ${esc(r.suhu || '-')} °C</b></td>
+      </tr>
+    </table>
+    <p style="margin:0 0 8px;">Berdasarkan hasil pemeriksaan fisik pada hari ini, yang bersangkutan dinyatakan dalam keadaan :</p>
+    <div class="doc-result-box ${isSehat ? '' : 'danger'}">${esc((r.status_sehat || 'SEHAT').toUpperCase())}</div>
+    <p style="margin:0 0 8px;"><b style="color:#0b2545;">Untuk Keperluan :</b> ${esc(r.keperluan || '-')}</p>
+    <p style="margin:0; color:#334155;">Demikian Surat Keterangan Sehat ini dibuat dengan sebenarnya agar dapat dipergunakan sebagaimana mestinya.</p>
+    <div class="doc-footer-grid">
       <div class="doc-sign">
         <div>${esc(s.kota || 'Ciamis')}, ${formatDateID(r.tanggal)}</div>
         <div>Dokter Pemeriksa,</div>
@@ -1077,22 +1152,28 @@ window.printButaWarna = (id) => {
   const r = state.bwList.find((x) => x.id === id);
   if (!r) return;
   const s = state.settings;
+  const isNormal = String(r.status_buta_warna || 'TIDAK BUTA WARNA').toUpperCase().includes('TIDAK');
   const html = `
     ${buildKopSurat()}
     <div class="doc-heading">
-      <h2>SURAT KETERANGAN HASIL BUTA WARNA</h2>
+      <h2>SURAT KETERANGAN HASIL TES BUTA WARNA</h2>
+      <div class="doc-heading-bar"></div>
       <div class="doc-no">Nomor : ${esc(r.nomor_surat || '-')}</div>
     </div>
-    <p>Dengan ini saya menerangkan bahwa :</p>
-    <table class="doc-table">
-      <tr><td style="width:185px;">Nama</td><td style="width:14px;">:</td><td><b>${esc(r.nama)}</b></td></tr>
-      <tr><td>Tempat, Tanggal Lahir</td><td>:</td><td>${esc(r.tempat_tanggal_lahir || '-')} &nbsp;&nbsp;&nbsp; Umur : ${esc(r.umur || '-')}</td></tr>
-      <tr><td>Alamat</td><td>:</td><td>${esc(r.alamat || '-')}</td></tr>
-      <tr><td>Pekerjaan</td><td>:</td><td>${esc(r.pekerjaan || '-')}</td></tr>
-    </table>
-    <p>Pada pemeriksaan test buta warna, saya hari ini menyatakan dalam keadaan :</p>
-    <div class="doc-result-box">${esc(r.status_buta_warna || 'TIDAK BUTA WARNA')}</div>
-    <p><b>Untuk keperluan :</b><br/>${esc(r.keperluan || '-')}</p>
+    <p style="text-align:justify; margin:0 0 10px;">Yang bertanda tangan di bawah ini, Dokter Pemeriksa pada Klinik Pratama BNN Kabupaten Ciamis, dengan ini menerangkan bahwa :</p>
+    <div class="doc-id-card">
+      <table class="doc-table">
+        <tr><td style="width:175px;">Nama Lengkap</td><td style="width:12px;">:</td><td><b>${esc(r.nama)}</b></td></tr>
+        <tr><td>Tempat, Tanggal Lahir</td><td>:</td><td>${esc(r.tempat_tanggal_lahir || '-')}</td></tr>
+        <tr><td>Umur</td><td>:</td><td>${esc(r.umur || '-')}</td></tr>
+        <tr><td>Pekerjaan</td><td>:</td><td>${esc(r.pekerjaan || '-')}</td></tr>
+        <tr><td>Alamat</td><td>:</td><td>${esc(r.alamat || '-')}</td></tr>
+      </table>
+    </div>
+    <p style="text-align:justify; margin:0 0 10px;">Berdasarkan pemeriksaan tes buta warna (Ishihara) yang telah dilakukan pada hari ini, yang bersangkutan dinyatakan :</p>
+    <div class="doc-result-box ${isNormal ? '' : 'danger'}">${esc((r.status_buta_warna || 'TIDAK BUTA WARNA').toUpperCase())}</div>
+    <p style="margin:0 0 10px;"><b style="color:#0b2545;">Untuk Keperluan :</b> ${esc(r.keperluan || '-')}</p>
+    <p style="margin:0; color:#334155;">Demikian Surat Keterangan Hasil Tes Buta Warna ini dibuat dengan sebenarnya untuk dapat dipergunakan sebagaimana mestinya.</p>
     <div class="doc-footer-grid">
       <div class="doc-sign">
         <div>${esc(s.kota || 'Ciamis')}, ${formatDateID(r.tanggal)}</div>
@@ -1115,17 +1196,28 @@ window.printSuratSakit = (id) => {
     ${buildKopSurat()}
     <div class="doc-heading">
       <h2>SURAT KETERANGAN SAKIT</h2>
+      <div class="doc-heading-bar"></div>
       <div class="doc-no">Nomor : ${esc(r.nomor_surat || '-')}</div>
     </div>
-    <p>Dengan ini menerangkan bahwa berdasarkan hasil pemeriksaan yang telah dilakukan kepada pasien :</p>
-    <table class="doc-table">
-      <tr><td style="width:185px;">Nama</td><td style="width:14px;">:</td><td><b>${esc(r.nama)}</b></td></tr>
-      <tr><td>Tempat, Tanggal Lahir</td><td>:</td><td>${esc(r.tempat_tanggal_lahir || '-')} &nbsp;&nbsp;&nbsp; Umur : ${esc(r.umur || '-')}</td></tr>
-      <tr><td>Alamat</td><td>:</td><td>${esc(r.alamat || '-')}</td></tr>
-      <tr><td>Pekerjaan</td><td>:</td><td>${esc(r.pekerjaan || '-')}</td></tr>
-    </table>
-    <p style="margin:18px 0;">Diberikan istirahat sakit selama <b>${esc(r.lama_hari)} (${esc(r.terbilang)}) hari</b> terhitung mulai tanggal <b>${formatDateID(r.tanggal_mulai)}</b> sampai dengan tanggal <b>${formatDateID(r.tanggal_sampai)}</b>.</p>
-    <p>Demikian surat ini diberikan untuk diketahui dan dipergunakan sebagaimana mestinya.</p>
+    <p style="text-align:justify; margin:0 0 10px;">Yang bertanda tangan di bawah ini, Dokter Pemeriksa pada Klinik Pratama BNN Kabupaten Ciamis, menerangkan bahwa berdasarkan hasil pemeriksaan medis kepada pasien :</p>
+    <div class="doc-id-card">
+      <table class="doc-table">
+        <tr><td style="width:175px;">Nama Lengkap</td><td style="width:12px;">:</td><td><b>${esc(r.nama)}</b></td></tr>
+        <tr><td>Tempat, Tanggal Lahir</td><td>:</td><td>${esc(r.tempat_tanggal_lahir || '-')}</td></tr>
+        <tr><td>Umur</td><td>:</td><td>${esc(r.umur || '-')}</td></tr>
+        <tr><td>Pekerjaan</td><td>:</td><td>${esc(r.pekerjaan || '-')}</td></tr>
+        <tr><td>Alamat</td><td>:</td><td>${esc(r.alamat || '-')}</td></tr>
+      </table>
+    </div>
+    <div class="doc-diagnosa-card">
+      <div class="doc-diagnosa-title">Keterangan Medis &amp; Anjuran Istirahat</div>
+      <table class="doc-table">
+        <tr><td style="width:175px; font-weight:700; color:#0f172a;">Diagnosa Dokter</td><td style="width:12px;">:</td><td style="font-weight:700; color:#92400e;">${esc(r.diagnosa || '-')}</td></tr>
+        <tr><td style="font-weight:700; color:#0f172a;">Istirahat Sakit</td><td>:</td><td><b>${esc(r.lama_hari)} (${esc(r.terbilang)}) hari</b>, terhitung mulai tanggal <b>${formatDateID(r.tanggal_mulai)}</b> s/d <b>${formatDateID(r.tanggal_sampai)}</b></td></tr>
+      </table>
+    </div>
+    <p style="text-align:justify; margin:0 0 8px;">Oleh karena itu yang bersangkutan perlu diberikan istirahat sakit agar dapat menjalani pemulihan kesehatan dengan optimal.</p>
+    <p style="margin:0; color:#334155;">Demikian surat keterangan sakit ini diberikan untuk diketahui dan dipergunakan sebagaimana mestinya.</p>
     <div class="doc-footer-grid">
       <div class="doc-sign">
         <div>${esc(s.kota || 'Ciamis')}, ${formatDateID(r.tanggal_mulai)}</div>

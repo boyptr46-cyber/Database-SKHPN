@@ -144,6 +144,11 @@ const alatCols = db.prepare('PRAGMA table_info(rekap_alat)').all().map((c) => c.
 if (!alatCols.includes('jenis_alat')) {
   db.exec(`ALTER TABLE rekap_alat ADD COLUMN jenis_alat TEXT DEFAULT 'Regular'`);
 }
+// Safe migration: add diagnosa to existing surat_sakit table if missing
+const sakitCols = db.prepare('PRAGMA table_info(surat_sakit)').all().map((c) => c.name);
+if (!sakitCols.includes('diagnosa')) {
+  db.exec(`ALTER TABLE surat_sakit ADD COLUMN diagnosa TEXT DEFAULT ''`);
+}
 db.exec(`
   UPDATE rekap_alat SET jenis_alat = '0 Rupiah'
   WHERE LOWER(COALESCE(keterangan, '')) LIKE '%0 rupiah%'
