@@ -1171,13 +1171,16 @@ app.put('/api/daftar-layanan/:id', (req, res) => {
   const b = req.body || {};
   const existing = db.prepare('SELECT * FROM daftar_layanan_skhpn WHERE id = ?').get(req.params.id);
   if (!existing) return res.status(404).json({ error: 'Data tidak ditemukan' });
+  const nextPetugas = b.nama_petugas !== undefined
+    ? String(b.nama_petugas).trim().toUpperCase()
+    : existing.nama_petugas;
   db.prepare(`
     UPDATE daftar_layanan_skhpn
     SET tanggal = ?, nama_petugas = ?, jumlah_layanan = ?, jenis_layanan = ?, keterangan = ?
     WHERE id = ?
   `).run(
     b.tanggal || existing.tanggal,
-    String(b.nama_petugas || existing.nama_petugas).trim().toUpperCase(),
+    nextPetugas,
     parseInt(b.jumlah_layanan, 10) || existing.jumlah_layanan,
     b.jenis_layanan || existing.jenis_layanan || 'Regular',
     b.keterangan !== undefined ? b.keterangan : existing.keterangan,
@@ -1192,37 +1195,51 @@ app.delete('/api/daftar-layanan/:id', (req, res) => {
 });
 
 app.post('/api/daftar-layanan/sync-skhpn', (req, res) => {
-  const { bulan = '', nama_petugas = 'YUDI', jenis = '' } = req.body || {};
-  if (!bulan || !/^\d{4}-\d{2}$/.test(bulan)) {
-    return res.status(400).json({ error: 'Pilih bulan (YYYY-MM) terlebih dahulu' });
+  const { bulan = '', nama_petugas = '', jenis = '' } = req.body || {};
+  const where = ["TRIM(COALESCE(tanggal_registrasi, '')) != ''"];
+  const params = [];
+  if (bulan && /^\d{4}-\d{2}$/.test(bulan)) {
+    where.push('tanggal_registrasi LIKE ?');
+    params.push(`${bulan}%`);
   }
-  const where = ['tanggal_registrasi LIKE ?'];
-  const params = [`${bulan}%`];
   if (jenis) {
     where.push("LOWER(COALESCE(jenis_pemohon, 'Regular')) = LOWER(?)");
     params.push(jenis);
   }
   const grouped = db.prepare(`
-    SELECT tanggal_registrasi AS tanggal, COUNT(*) AS jml
+    SELECT
+      substr(TRIM(tanggal_registrasi), 1, 10) AS tanggal,
+      CASE
+        WHEN LOWER(COALESCE(jenis_pemohon, 'Regular')) LIKE '%0%' THEN '0 Rupiah'
+        ELSE 'Regular'
+      END AS jenis_layanan,
+      COUNT(*) AS jml
     FROM skhpn
     WHERE ${where.join(' AND ')}
-    GROUP BY tanggal_registrasi
-    ORDER BY tanggal_registrasi ASC
+    GROUP BY substr(TRIM(tanggal_registrasi), 1, 10), jenis_layanan
+    ORDER BY tanggal ASC, jenis_layanan ASC
   `).all(...params);
 
   let inserted = 0;
-  const checkStmt = db.prepare('SELECT id FROM daftar_layanan_skhpn WHERE tanggal = ? AND LOWER(COALESCE(jenis_layanan,\'Regular\')) = LOWER(?)');
+  let updated = 0;
+  const findStmt = db.prepare("SELECT * FROM daftar_layanan_skhpn WHERE tanggal = ? AND LOWER(COALESCE(jenis_layanan,'Regular')) = LOWER(?)");
   const insStmt = db.prepare('INSERT INTO daftar_layanan_skhpn (tanggal, nama_petugas, jumlah_layanan, jenis_layanan, keterangan) VALUES (?, ?, ?, ?, ?)');
-  const jns = jenis || 'Regular';
+  const updStmt = db.prepare('UPDATE daftar_layanan_skhpn SET jumlah_layanan = ? WHERE id = ?');
+
+  const defaultPetugas = String(nama_petugas || '').trim().toUpperCase();
   for (const g of grouped) {
-    if (!g.tanggal) continue;
-    const exists = checkStmt.get(g.tanggal, jns);
-    if (!exists) {
-      insStmt.run(g.tanggal, String(nama_petugas || 'YUDI').trim().toUpperCase(), g.jml, jns, 'Sinkronisasi dari Database SKHPN');
+    if (!g.tanggal || !/^\d{4}-\d{2}-\d{2}$/.test(g.tanggal)) continue;
+    const rows = findStmt.all(g.tanggal, g.jenis_layanan);
+    if (rows.length === 0) {
+      insStmt.run(g.tanggal, defaultPetugas, g.jml, g.jenis_layanan, '');
       inserted++;
+    } else if (rows.length === 1 && rows[0].jumlah_layanan !== g.jml) {
+      // Update jumlah layanan terbaru dari Database SKHPN tanpa mengubah nama petugas yang sudah dipilih
+      updStmt.run(g.jml, rows[0].id);
+      updated++;
     }
   }
-  res.json({ ok: true, inserted, total_dates: grouped.length });
+  res.json({ ok: true, inserted, updated, total_dates: grouped.length });
 });
 
 app.get('/api/export/daftar-layanan/pdf', (req, res) => {

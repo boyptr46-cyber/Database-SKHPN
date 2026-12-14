@@ -985,16 +985,17 @@ async function loadLayanan() {
 
   const data = await api(`/api/daftar-layanan${buildLayananQueryParams()}`);
   state.layananList = data.items || [];
+  const petugasList = data.petugas_list || ['YUDI', 'YAZIR', 'IWAN'];
 
   const pSelect = document.getElementById('layanan-filter-petugas');
   const currentPetugas = pSelect.value;
   pSelect.innerHTML = '<option value="">Semua Petugas</option>' +
-    (data.petugas_list || []).map((p) => `<option value="${esc(p)}">${esc(p)}</option>`).join('');
+    petugasList.map((p) => `<option value="${esc(p)}">${esc(p)}</option>`).join('');
   pSelect.value = currentPetugas;
 
   const dl = document.getElementById('petugas-datalist');
   if (dl) {
-    dl.innerHTML = (data.petugas_list || []).map((p) => `<option value="${esc(p)}"></option>`).join('');
+    dl.innerHTML = petugasList.map((p) => `<option value="${esc(p)}"></option>`).join('');
   }
 
   document.getElementById('layanan-total-pill').textContent = `Total Layanan: ${data.total_layanan || 0}`;
@@ -1002,27 +1003,64 @@ async function loadLayanan() {
 
   const tbody = document.getElementById('layanan-table-body');
   if (!state.layananList.length) {
-    tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; padding:26px; color:var(--text-muted);">Belum ada catatan Daftar Layanan SKHPN pada periode ini. Gunakan form di atas atau klik "Sinkron dari SKHPN".</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; padding:26px; color:var(--text-muted);">Belum ada catatan Daftar Layanan SKHPN pada periode ini. Klik <strong>Sinkron dari SKHPN</strong> untuk mengambil otomatis dari Database SKHPN.</td></tr>';
     return;
   }
 
-  tbody.innerHTML = state.layananList.map((r, idx) => `
-    <tr>
-      <td style="text-align:center;" class="mono">${idx + 1}</td>
-      <td class="cell-main">${formatDateID(r.tanggal)}</td>
-      <td style="font-weight:600;">${esc(r.nama_petugas)}</td>
-      <td style="text-align:center; font-weight:700;" class="mono">${r.jumlah_layanan}</td>
-      <td>${renderJenisBadge(r.jenis_layanan || 'Regular')}</td>
-      <td>${esc(r.keterangan || '-')}</td>
-      <td>
-        <div class="btn-group">
-          <button class="btn btn-outline btn-sm" onclick="editLayanan(${r.id})">Edit</button>
-          <button class="btn btn-danger btn-sm" onclick="deleteLayanan(${r.id})">Hapus</button>
-        </div>
-      </td>
-    </tr>
-  `).join('');
+  tbody.innerHTML = state.layananList.map((r, idx) => {
+    const val = (r.nama_petugas || '').trim().toUpperCase();
+    const isEmpty = !val;
+    const opts = Array.from(new Set([...petugasList, ...(val ? [val] : [])]));
+    const selectStyle = isEmpty
+      ? 'min-width:155px; border-color:#f59e0b; background:#fffbeb; color:#92400e; font-weight:600;'
+      : 'min-width:155px; font-weight:600;';
+    return `
+      <tr>
+        <td style="text-align:center;" class="mono">${idx + 1}</td>
+        <td class="cell-main">${formatDateID(r.tanggal)}</td>
+        <td>
+          <select class="select" style="${selectStyle}" onchange="quickSetPetugas(${r.id}, this, '${esc(r.tanggal)}')">
+            <option value="" ${isEmpty ? 'selected' : ''}>-- Pilih Petugas --</option>
+            ${opts.map((p) => `<option value="${esc(p)}" ${p === val ? 'selected' : ''}>${esc(p)}</option>`).join('')}
+            <option value="__NEW__">+ Tambah Petugas Baru...</option>
+          </select>
+        </td>
+        <td style="text-align:center; font-weight:700;" class="mono">${r.jumlah_layanan}</td>
+        <td>${renderJenisBadge(r.jenis_layanan || 'Regular')}</td>
+        <td>${esc(r.keterangan || '-')}</td>
+        <td>
+          <div class="btn-group">
+            <button class="btn btn-outline btn-sm" onclick="editLayanan(${r.id})">Edit</button>
+            <button class="btn btn-danger btn-sm" onclick="deleteLayanan(${r.id})">Hapus</button>
+          </div>
+        </td>
+      </tr>
+    `;
+  }).join('');
 }
+
+window.quickSetPetugas = async (id, sel, tanggal) => {
+  let chosen = sel.value;
+  if (chosen === '__NEW__') {
+    const input = prompt('Masukkan Nama Petugas Tes Urine baru:');
+    if (!input || !input.trim()) {
+      loadLayanan();
+      return;
+    }
+    chosen = input.trim().toUpperCase();
+  }
+  try {
+    await api(`/api/daftar-layanan/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify({ nama_petugas: chosen }),
+    });
+    toast(chosen ? `Petugas ${formatDateID(tanggal)} diset ke ${chosen}` : `Petugas ${formatDateID(tanggal)} dikosongkan`);
+    loadLayanan();
+  } catch (err) {
+    toast(err.message);
+    loadLayanan();
+  }
+};
 
 window.editLayanan = (id) => {
   const item = state.layananList.find((x) => x.id === id);
@@ -1080,20 +1118,18 @@ document.getElementById('btn-layanan-reset')?.addEventListener('click', () => {
 });
 
 document.getElementById('btn-layanan-sync')?.addEventListener('click', async () => {
-  let bulan = document.getElementById('layanan-filter-bulan').value;
-  if (!bulan) {
-    bulan = todayISO().slice(0, 7);
-    document.getElementById('layanan-filter-bulan').value = bulan;
-  }
-  const petugas = prompt(`Sinkronkan jumlah layanan harian dari Database SKHPN untuk bulan ${bulan}.\nMasukkan Nama Petugas default:`, 'YUDI');
-  if (!petugas) return;
-  const jenis = document.getElementById('layanan-filter-jenis').value;
+  const bulan = document.getElementById('layanan-filter-bulan').value || '';
+  const jenis = document.getElementById('layanan-filter-jenis').value || '';
   try {
     const res = await api('/api/daftar-layanan/sync-skhpn', {
       method: 'POST',
-      body: JSON.stringify({ bulan, nama_petugas: petugas, jenis }),
+      body: JSON.stringify({ bulan, jenis }),
     });
-    toast(`Sinkron selesai: ${res.inserted} tanggal baru ditambahkan`);
+    const parts = [];
+    if (res.inserted) parts.push(`${res.inserted} tanggal baru`);
+    if (res.updated) parts.push(`${res.updated} jumlah diperbarui`);
+    const info = parts.length ? parts.join(', ') : 'semua tanggal sudah sinkron';
+    toast(`Sinkron SKHPN selesai (${info}). Silakan pilih petugas di tabel.`);
     loadLayanan();
   } catch (err) {
     toast(err.message);
