@@ -46,7 +46,15 @@ document.getElementById('btn-sync-now').addEventListener('click', async () => {
   }
   msgEl.textContent = 'Sedang mengambil data & menyimpan ke Arsip_SKHPN...';
   try {
-    const res = await chrome.tabs.sendMessage(tab.id, { type: 'TRIGGER_SYNC_FROM_POPUP', includeArsip: true });
+    let res;
+    try {
+      res = await chrome.tabs.sendMessage(tab.id, { type: 'TRIGGER_SYNC_FROM_POPUP', includeArsip: true });
+    } catch (_) {
+      // Jika tab dibuka sebelum extension di-reload, suntikkan content.js otomatis lalu ulangi
+      await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ['content.js'] });
+      await new Promise((r) => setTimeout(r, 200));
+      res = await chrome.tabs.sendMessage(tab.id, { type: 'TRIGGER_SYNC_FROM_POPUP', includeArsip: true });
+    }
     if (res && res.ok) {
       const fld = res.savedFolder ? ` → Arsip_SKHPN\\${res.savedFolder}` : '';
       msgEl.textContent = `✓ Berhasil! ${res.record.nama} (${res.arsipOk}/${res.totalDocs} arsip${fld}).`;
@@ -54,7 +62,7 @@ document.getElementById('btn-sync-now').addEventListener('click', async () => {
       msgEl.textContent = 'Gagal: ' + (res?.error || 'Periksa halaman BOSS BNN & server.');
     }
   } catch (err) {
-    msgEl.textContent = 'Refresh halaman BOSS BNN lalu coba lagi.';
+    msgEl.textContent = 'Gagal membaca halaman BOSS BNN. Reload extension di edge://extensions lalu coba lagi.';
   }
 });
 

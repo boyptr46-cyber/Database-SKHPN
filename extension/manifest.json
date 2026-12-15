@@ -1,12 +1,13 @@
 {
   "manifest_version": 3,
   "name": "SIM-SKHPN Sync (BOSS BNN → BNNK Ciamis)",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Ambil data Detail Permohonan SKHPN & arsip dokumen pendukung dari BOSS BNN lalu kirim 1-klik ke SIM-SKHPN lokal.",
   "permissions": [
     "activeTab",
     "downloads",
-    "storage"
+    "storage",
+    "scripting"
   ],
   "host_permissions": [
     "https://boss.bnn.go.id/*",
@@ -23,7 +24,7 @@
   "content_scripts": [
     {
       "matches": [
-        "https://boss.bnn.go.id/admin_skhpn/detail_permohonan_skhpn/*"
+        "https://boss.bnn.go.id/admin_skhpn/detail_permohonan_skhpn*"
       ],
       "js": [
         "content.js"
