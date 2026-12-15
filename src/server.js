@@ -207,8 +207,26 @@ app.get('/api/skhpn/next-number', (req, res) => {
   });
 });
 
+function detectStatusProses(nomorSkhpn, explicitStatus) {
+  const exp = String(explicitStatus || '').trim().toLowerCase();
+  if (exp === 'registrasi') return 'Registrasi';
+  if (exp === 'selesai') return 'Selesai';
+  const no = String(nomorSkhpn || '').trim();
+  return (no && no !== '-') ? 'Selesai' : 'Registrasi';
+}
+
+function ensureAlatDeductedForSkhpn(skhpnId, tgl, jenisAlat, nama) {
+  const exists = db.prepare('SELECT id FROM rekap_alat WHERE skhpn_id = ?').get(skhpnId);
+  if (exists) return false;
+  db.prepare(`
+    INSERT INTO rekap_alat (tanggal, jenis_alat, penambahan, pemakaian, keterangan, skhpn_id)
+    VALUES (?, ?, 0, 1, ?, ?)
+  `).run(tgl, jenisAlat || 'Regular', `Terpakai SKHPN (${jenisAlat || 'Regular'}) - ${nama}`, skhpnId);
+  return true;
+}
+
 app.get('/api/skhpn', (req, res) => {
-  const { q = '', bulan = '', kategori = '', terindikasi = '', jenis = '' } = req.query;
+  const { q = '', bulan = '', kategori = '', terindikasi = '', jenis = '', status = '' } = req.query;
   const where = [];
   const params = [];
   if (q.trim()) {
@@ -231,6 +249,10 @@ app.get('/api/skhpn', (req, res) => {
   if (jenis) {
     where.push('LOWER(jenis_pemohon) = LOWER(?)');
     params.push(jenis);
+  }
+  if (status) {
+    where.push("LOWER(COALESCE(status_proses, 'Selesai')) = LOWER(?)");
+    params.push(status);
   }
   const sql = `
     SELECT s.*, (SELECT COUNT(*) FROM skhpn_arsip a WHERE a.skhpn_id = s.id) as arsip_count
@@ -259,6 +281,7 @@ app.post('/api/skhpn', (req, res) => {
   const noUrut = parseInt(b.no_urut, 10) || (maxRow.m + 1);
   const terindikasi = b.terindikasi || 'Tidak Terindikasi';
   const dast = b.skrining_dast10 || (terindikasi.toLowerCase().includes('tidak') ? 'Tidak Ditemukan Indikasi Masalah' : 'Ditemukan Indikasi Masalah');
+  const statusProses = detectStatusProses(b.nomor_skhpn, b.status_proses);
 
   const tx = db.transaction(() => {
     const info = db.prepare(`
@@ -266,22 +289,18 @@ app.post('/api/skhpn', (req, res) => {
         no_urut, tanggal_registrasi, tanggal_terbit, nomor_registrasi, nomor_skhpn,
         nik, nama, tempat_tanggal_lahir, jenis_kelamin, alamat, pekerjaan,
         kategori_pekerjaan, jenis_pemohon, keperluan, no_ponsel, email,
-        terindikasi, umur, bulan, catatan, skrining_dast10
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        terindikasi, umur, bulan, catatan, skrining_dast10, status_proses
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `).run(
       noUrut, tglReg, tglTerbit, b.nomor_registrasi || '', b.nomor_skhpn || '',
       b.nik || '', String(b.nama).trim(), b.tempat_tanggal_lahir || '', b.jenis_kelamin || 'Laki-laki',
       b.alamat || '', b.pekerjaan || '', b.kategori_pekerjaan || 'Pekerjaan',
       b.jenis_pemohon || 'Regular', b.keperluan || '', b.no_ponsel || '', b.email || '',
-      terindikasi, b.umur || '', bulan, b.catatan || '', dast
+      terindikasi, b.umur || '', bulan, b.catatan || '', dast, statusProses
     );
 
-    if (b.potong_stok_alat !== false) {
-      const jenisAlat = b.jenis_pemohon || 'Regular';
-      db.prepare(`
-        INSERT INTO rekap_alat (tanggal, jenis_alat, penambahan, pemakaian, keterangan, skhpn_id)
-        VALUES (?, ?, 0, 1, ?, ?)
-      `).run(tglReg, jenisAlat, `Terpakai SKHPN (${jenisAlat}) - ${String(b.nama).trim()}`, info.lastInsertRowid);
+    if (statusProses === 'Selesai' && b.potong_stok_alat !== false) {
+      ensureAlatDeductedForSkhpn(info.lastInsertRowid, tglReg, b.jenis_pemohon || 'Regular', String(b.nama).trim());
     }
 
     return info.lastInsertRowid;
@@ -300,24 +319,30 @@ app.put('/api/skhpn/:id', (req, res) => {
   const bulan = b.bulan || getBulanFromISO(tglReg, existing.bulan);
   const terindikasi = b.terindikasi ?? existing.terindikasi;
   const dast = b.skrining_dast10 ?? (terindikasi.toLowerCase().includes('tidak') ? 'Tidak Ditemukan Indikasi Masalah' : 'Ditemukan Indikasi Masalah');
+  const nextNoSkhpn = b.nomor_skhpn ?? existing.nomor_skhpn;
+  const statusProses = detectStatusProses(nextNoSkhpn, b.status_proses ?? (nextNoSkhpn !== existing.nomor_skhpn ? '' : existing.status_proses));
 
   db.prepare(`
     UPDATE skhpn SET
       no_urut = ?, tanggal_registrasi = ?, tanggal_terbit = ?, nomor_registrasi = ?, nomor_skhpn = ?,
       nik = ?, nama = ?, tempat_tanggal_lahir = ?, jenis_kelamin = ?, alamat = ?, pekerjaan = ?,
       kategori_pekerjaan = ?, jenis_pemohon = ?, keperluan = ?, no_ponsel = ?, email = ?,
-      terindikasi = ?, umur = ?, bulan = ?, catatan = ?, skrining_dast10 = ?
+      terindikasi = ?, umur = ?, bulan = ?, catatan = ?, skrining_dast10 = ?, status_proses = ?
     WHERE id = ?
   `).run(
     b.no_urut ?? existing.no_urut, tglReg, b.tanggal_terbit ?? existing.tanggal_terbit,
-    b.nomor_registrasi ?? existing.nomor_registrasi, b.nomor_skhpn ?? existing.nomor_skhpn,
+    b.nomor_registrasi ?? existing.nomor_registrasi, nextNoSkhpn,
     b.nik ?? existing.nik, b.nama ?? existing.nama, b.tempat_tanggal_lahir ?? existing.tempat_tanggal_lahir,
     b.jenis_kelamin ?? existing.jenis_kelamin, b.alamat ?? existing.alamat, b.pekerjaan ?? existing.pekerjaan,
     b.kategori_pekerjaan ?? existing.kategori_pekerjaan, b.jenis_pemohon ?? existing.jenis_pemohon,
     b.keperluan ?? existing.keperluan, b.no_ponsel ?? existing.no_ponsel, b.email ?? existing.email,
-    terindikasi, b.umur ?? existing.umur, bulan, b.catatan ?? existing.catatan, dast,
+    terindikasi, b.umur ?? existing.umur, bulan, b.catatan ?? existing.catatan, dast, statusProses,
     req.params.id
   );
+
+  if (statusProses === 'Selesai' && b.potong_stok_alat !== false) {
+    ensureAlatDeductedForSkhpn(existing.id, tglReg, b.jenis_pemohon ?? existing.jenis_pemohon, b.nama ?? existing.nama);
+  }
 
   res.json(db.prepare('SELECT * FROM skhpn WHERE id = ?').get(req.params.id));
 });
@@ -392,25 +417,31 @@ app.post('/api/skhpn/sync-boss', (req, res) => {
   }
 
   if (existing) {
+    const finalNoSkhpn = noSkhpn || existing.nomor_skhpn;
+    const finalStatus = detectStatusProses(finalNoSkhpn, b.status_proses);
     db.prepare(`
       UPDATE skhpn SET
         tanggal_registrasi=?, tanggal_terbit=?, nomor_registrasi=?, nomor_skhpn=?,
         nik=?, nama=?, tempat_tanggal_lahir=?, jenis_kelamin=?, alamat=?, pekerjaan=?,
         kategori_pekerjaan=?, jenis_pemohon=?, keperluan=?, no_ponsel=?, email=?,
-        terindikasi=?, umur=?, bulan=?, skrining_dast10=?
+        terindikasi=?, umur=?, bulan=?, skrining_dast10=?, status_proses=?
       WHERE id=?
     `).run(
-      tglReg, tglReg, noReg || existing.nomor_registrasi, noSkhpn || existing.nomor_skhpn,
+      tglReg, tglReg, noReg || existing.nomor_registrasi, finalNoSkhpn,
       b.nik || existing.nik, nama, b.tempat_tanggal_lahir || existing.tempat_tanggal_lahir,
       b.jenis_kelamin || existing.jenis_kelamin, b.alamat || existing.alamat,
       b.pekerjaan || existing.pekerjaan, kategori, jenisPemohon,
       b.keperluan || existing.keperluan, b.no_ponsel || existing.no_ponsel,
-      b.email || existing.email, terindikasi, umur || existing.umur, bulan, dast, existing.id
+      b.email || existing.email, terindikasi, umur || existing.umur, bulan, dast, finalStatus, existing.id
     );
+    if (finalStatus === 'Selesai' && b.potong_stok_alat !== false) {
+      ensureAlatDeductedForSkhpn(existing.id, tglReg, jenisPemohon, nama);
+    }
     const updated = db.prepare('SELECT * FROM skhpn WHERE id = ?').get(existing.id);
-    return res.json({ status: 'updated', record: updated });
+    return res.json({ status: 'updated', status_proses: finalStatus, record: updated });
   }
 
+  const statusProses = detectStatusProses(noSkhpn, b.status_proses);
   const maxRow = db.prepare('SELECT COALESCE(MAX(no_urut), 0) as m FROM skhpn').get();
   const noUrut = (maxRow.m || 0) + 1;
 
@@ -420,28 +451,25 @@ app.post('/api/skhpn/sync-boss', (req, res) => {
         no_urut, tanggal_registrasi, tanggal_terbit, nomor_registrasi, nomor_skhpn,
         nik, nama, tempat_tanggal_lahir, jenis_kelamin, alamat, pekerjaan,
         kategori_pekerjaan, jenis_pemohon, keperluan, no_ponsel, email,
-        terindikasi, umur, bulan, catatan, skrining_dast10
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        terindikasi, umur, bulan, catatan, skrining_dast10, status_proses
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `).run(
       noUrut, tglReg, tglReg, noReg, noSkhpn,
       b.nik || '', nama, b.tempat_tanggal_lahir || '', b.jenis_kelamin || 'Laki-laki',
       b.alamat || '', b.pekerjaan || '', kategori, jenisPemohon,
       b.keperluan || '', b.no_ponsel || '', b.email || '',
-      terindikasi, umur, bulan, b.catatan || 'Sync dari BOSS BNN', dast
+      terindikasi, umur, bulan, b.catatan || 'Sync dari BOSS BNN', dast, statusProses
     );
 
-    if (b.potong_stok_alat !== false) {
-      db.prepare(`
-        INSERT INTO rekap_alat (tanggal, jenis_alat, penambahan, pemakaian, keterangan, skhpn_id)
-        VALUES (?, ?, 0, 1, ?, ?)
-      `).run(tglReg, jenisPemohon, `Terpakai SKHPN (${jenisPemohon}) - ${nama}`, info.lastInsertRowid);
+    if (statusProses === 'Selesai' && b.potong_stok_alat !== false) {
+      ensureAlatDeductedForSkhpn(info.lastInsertRowid, tglReg, jenisPemohon, nama);
     }
 
     return info.lastInsertRowid;
   });
 
   const newId = tx();
-  res.status(201).json({ status: 'created', record: db.prepare('SELECT * FROM skhpn WHERE id = ?').get(newId) });
+  res.status(201).json({ status: 'created', status_proses: statusProses, record: db.prepare('SELECT * FROM skhpn WHERE id = ?').get(newId) });
 });
 
 app.get('/api/skhpn/:id/arsip', (req, res) => {
@@ -1604,7 +1632,7 @@ function formatTanggalLengkapID(iso) {
 }
 
 function querySkhpnByPeriode({ periode = '', bulan = '', tahun = '', jenis = '' }) {
-  const where = [];
+  const where = ["COALESCE(status_proses, 'Selesai') = 'Selesai'"];
   const params = [];
   let label = 'Tahunan';
   let fileTag = 'Tahunan';
@@ -2168,40 +2196,141 @@ app.get('/api/pdf/:docType/:id', (req, res) => {
     drawDoctorSign(r.tanggal_terbit || r.tanggal_registrasi, true);
   } else if (docType === 'skhpn-form') {
     doc.font('Helvetica-Bold').fontSize(9).fillColor(SLATE)
-      .text(`NO. URUT : ${r.no_urut || '-'}  |  NO. REG : ${r.nomor_registrasi || '-'}`, innerX, y - 10, { width: innerW, align: 'right' });
-    y += 6;
+      .text(`NO : ${r.no_urut || '-'}  |  NO. REG : ${r.nomor_registrasi || '-'}`, innerX, y - 10, { width: innerW, align: 'right' });
+    y += 4;
     drawTitle('FORMULIR\nSURAT KETERANGAN HASIL PEMERIKSAAN NARKOTIKA', '');
-    doc.font('Times-Roman').fontSize(11).fillColor('#0F172A').text('Saya yang bertanda tangan di bawah ini :', innerX, y);
-    y = doc.y + 10;
+
+    doc.font('Helvetica-Bold').fontSize(9.5).fillColor(NAVY).text('IDENTITAS DIRI', innerX, y);
+    y += 14;
+    doc.font('Times-Roman').fontSize(10.5).fillColor('#0F172A').text('Saya yang bertanda tangan di bawah ini :', innerX, y);
+    y = doc.y + 8;
     drawIdentityCard([
-      ['Nama Lengkap', r.nama, true],
-      ['NIK', r.nik, false],
+      ['Nama', r.nama, true],
       ['Jenis Kelamin', r.jenis_kelamin, false],
-      ['Tempat, Tanggal Lahir', r.tempat_tanggal_lahir, false],
+      ['Tempat, Tgl Lahir', r.tempat_tanggal_lahir, false],
       ['Alamat', r.alamat, false],
       ['Pekerjaan', r.pekerjaan, false],
-      ['No. Telepon', r.no_ponsel, false],
+      ['Nomor Telepon', r.no_ponsel, false],
       ['Email', r.email, false],
       ['Keperluan', r.keperluan, false],
     ]);
-    doc.font('Times-Roman').fontSize(11).fillColor('#0F172A').text(
-      'Dengan ini menyatakan bersedia diambil urine untuk keperluan pemeriksaan narkotika di Klinik Pratama BNN Kabupaten Ciamis, dan menyatakan bahwa data identitas yang saya berikan di atas adalah benar.',
+    doc.font('Times-Roman').fontSize(10.5).fillColor('#0F172A').text(
+      'Dengan ini menyatakan bersedia diambil urine untuk keperluan pemeriksaan terhadap Zat Psikoaktif (Narkotika, Psikotropika dan Zat Adiktif Lainnya) dan bersedia memberikan keterangan yang diperlukan sesuai dengan nomor yang tertera pada pot urine dan formulir urine ini.',
       innerX, y, { width: innerW, align: 'justify' }
     );
-    const fy = Math.max(doc.y + 24, H - framePad - 165);
-    doc.font('Times-Bold').fontSize(10.5).fillColor(NAVY).text('Petugas Pemeriksa :', innerX, fy);
-    doc.font('Times-Roman').fontSize(10).fillColor(SLATE)
-      .text('1. Nama                  : _______________________', innerX, fy + 16)
-      .text('   No. Identitas (KTP) : _______________________', innerX, fy + 32)
-      .text('2. Nama                  : _______________________', innerX, fy + 52)
-      .text('   No. Identitas (KTP) : _______________________', innerX, fy + 68);
+    const fy = Math.max(doc.y + 20, H - framePad - 172);
+    doc.font('Times-Bold').fontSize(10).fillColor(NAVY).text('Petugas Pemeriksa :', innerX, fy);
+    doc.font('Times-Roman').fontSize(9.8).fillColor(SLATE)
+      .text('1. Nama                        : ___________________________', innerX, fy + 16)
+      .text('   No. Identitas (KTP/SIM) : ___________________________', innerX, fy + 32)
+      .text('2. Nama                        : ___________________________', innerX, fy + 52)
+      .text('   No. Identitas (KTP/SIM) : ___________________________', innerX, fy + 68);
 
     const sx = innerX + innerW - 210;
-    doc.font('Times-Roman').fontSize(11).fillColor('#0F172A')
+    doc.font('Times-Roman').fontSize(10.5).fillColor('#0F172A')
       .text(`${s.kota || 'Ciamis'}, ${formatTanggalLengkapID(r.tanggal_registrasi)}`, sx, fy, { width: 210, align: 'center' })
       .text('Yang Menyatakan,', sx, fy + 15, { width: 210, align: 'center' });
-    doc.font('Times-Bold').fontSize(11).fillColor(NAVY)
-      .text(r.nama, sx, fy + 76, { width: 210, align: 'center', underline: true });
+    doc.font('Times-Bold').fontSize(10.5).fillColor(NAVY)
+      .text(r.nama, sx, fy + 74, { width: 210, align: 'center', underline: true });
+    drawBottomFooter();
+
+    // HALAMAN 2: ANAMNESA, PEMERIKSAAN FISIK & PEMERIKSAAN PSIKIATRIS (sesuai FORMULIR_terbaru.docx)
+    doc.addPage({ size: pageSize, margin: 0 });
+    doc.lineWidth(1.2).strokeColor(NAVY).rect(framePad, framePad, W - framePad * 2, H - framePad * 2).stroke();
+    doc.lineWidth(0.4).strokeColor('#B48A3E').rect(framePad + 4, framePad + 4, W - (framePad + 4) * 2, H - (framePad + 4) * 2).stroke();
+
+    let y2 = framePad + 22;
+    const secHdr = (title) => {
+      doc.roundedRect(innerX, y2, innerW, 20, 3).fill(NAVY);
+      doc.font('Helvetica-Bold').fontSize(9.2).fillColor('#FFFFFF').text(title, innerX + 8, y2 + 5, { width: innerW - 16 });
+      y2 += 26;
+    };
+
+    // 1. ANAMNESA
+    secHdr('ANAMNESA');
+    doc.font('Times-Bold').fontSize(9.8).fillColor('#0F172A')
+      .text('1. Pernahkah Anda berobat ke dokter dalam 1 minggu terakhir ini? (Lingkari salah satu)', innerX, y2, { width: innerW });
+    y2 += 15;
+    doc.font('Times-Roman').fontSize(9.5).fillColor('#0F172A')
+      .text('   [  ] Pernah       [  ] Tidak Pernah', innerX, y2);
+    y2 += 14;
+    doc.text('   Terakhir berobat tanggal : _________________________    Bukti Resep :  Ada / Tidak Ada', innerX, y2);
+    y2 += 14;
+    doc.text('   Diagnosa penyakit           : _________________________________________________________', innerX, y2);
+    y2 += 14;
+    doc.text('   Obat yang diberikan        : 1. ___________________  2. ___________________  3. ___________________', innerX, y2);
+    y2 += 18;
+
+    doc.font('Times-Bold').fontSize(9.8).fillColor('#0F172A')
+      .text('2. Pernahkah Anda mencoba salah satu jenis narkoba?   Pernah / Tidak Pernah', innerX, y2, { width: innerW });
+    y2 += 14;
+    doc.font('Times-Roman').fontSize(9.3).fillColor(SLATE)
+      .text('   Jika pernah, lingkari jenis Narkoba di bawah ini:', innerX, y2);
+    y2 += 13;
+    doc.font('Times-Roman').fontSize(9.3).fillColor('#0F172A')
+      .text('   a. Heroin / Putau             b. Ganja / Cimeng             c. Kokain                    d. Ecstacy / Inex', innerX, y2);
+    y2 += 13;
+    doc.text('   e. Sabu / Methamfetamin   f. Obat penenang (BK, dll)   g. Alkohol                   h. Lain-lain: ____________', innerX, y2);
+    y2 += 14;
+    doc.text('   Kapan terakhir kali Anda menggunakannya? : ___________________________________________', innerX, y2);
+    y2 += 16;
+
+    doc.font('Times-Bold').fontSize(9.8).fillColor('#0F172A')
+      .text('3. Pernahkah Anda berobat masalah Narkoba?   Pernah / Tidak Pernah', innerX, y2, { width: innerW });
+    y2 += 14;
+    doc.font('Times-Roman').fontSize(9.5).fillColor('#0F172A')
+      .text('   Jika pernah, kapan terakhir kali Anda berobat untuk masalah Narkoba? : _____________________', innerX, y2);
+    y2 += 22;
+
+    // 2. PEMERIKSAAN FISIK
+    secHdr('PEMERIKSAAN FISIK (Diisi Oleh Dokter)');
+    doc.font('Times-Bold').fontSize(9.5).fillColor(NAVY).text('Tanda-Tanda Vital', innerX, y2);
+    y2 += 14;
+    doc.font('Times-Roman').fontSize(9.5).fillColor('#0F172A')
+      .text('   TD : __________ mmHg    Nadi (P) : ________ x/mnt    Respirasi (R) : ________ x/mnt    Suhu (S) : ______ °C', innerX, y2);
+    y2 += 14;
+    doc.text('   BB : __________ kg          TB : __________ cm', innerX, y2);
+    y2 += 18;
+
+    const physRows = [
+      ['Keadaan Umum', 'Penampilan :  ( ) Rapi   ( ) Tidak Rapi    |    Cara Berjalan :  ( ) Biasa   ( ) Sempoyongan'],
+      ['', 'Cara Bicara :  ( ) Biasa   ( ) Pelo / Cadel'],
+      ['Mata', 'Konjunctiva :  ( ) Normal   ( ) Anemis   ( ) Hiperemis    |    Sklera :  ( ) Normal   ( ) Ikterik'],
+      ['', 'Pupil :  ( ) Normal   ( ) Miosis   ( ) Midriasis'],
+      ['Ekstremitas', 'Needle Track :  ( ) Ada   ( ) Tidak Ada    |    Tremor :  ( ) Ada   ( ) Tidak Ada'],
+    ];
+    for (const [lbl, val] of physRows) {
+      if (lbl) doc.font('Times-Bold').fontSize(9.5).fillColor(NAVY).text(lbl, innerX, y2, { width: 95 });
+      doc.font('Times-Roman').fontSize(9.4).fillColor('#0F172A').text(val, innerX + 98, y2, { width: innerW - 98 });
+      y2 += 15;
+    }
+    y2 += 10;
+
+    // 3. PEMERIKSAAN PSIKIATRIS
+    secHdr('PEMERIKSAAN PSIKIATRIS (Diisi Oleh Dokter)');
+    const psikRows = [
+      ['Alur Pembicaraan', ':  ( ) Normal      ( ) Tidak Normal'],
+      ['Waham', ':  ( ) Ada          ( ) Tidak Ada'],
+      ['Halusinasi', ':  ( ) Ada          ( ) Tidak Ada    —  ( ) Akustik   ( ) Visual   ( ) Lain-lain: ________________'],
+    ];
+    for (const [lbl, val] of psikRows) {
+      doc.font('Times-Bold').fontSize(9.5).fillColor('#0F172A').text(lbl, innerX, y2, { width: 110 });
+      doc.font('Times-Roman').fontSize(9.5).fillColor('#0F172A').text(val, innerX + 112, y2, { width: innerW - 112 });
+      y2 += 16;
+    }
+
+    // Tanda Tangan Dokter Pemeriksa di Halaman 2
+    const signY2 = Math.max(y2 + 24, H - framePad - 135);
+    const sx2 = innerX + innerW - 225;
+    doc.font('Times-Roman').fontSize(10.5).fillColor('#0F172A')
+      .text(`${s.kota || 'Ciamis'}, ${formatTanggalLengkapID(r.tanggal_registrasi)}`, sx2, signY2, { width: 225, align: 'center', lineBreak: false })
+      .text(`${s.dokter_jabatan || 'Dokter Pemeriksa'},`, sx2, signY2 + 15, { width: 225, align: 'center', lineBreak: false });
+    doc.font('Times-Bold').fontSize(10.5).fillColor(NAVY)
+      .text(s.dokter_nama || 'dr. Irfan Aktori Abdillah', sx2, signY2 + 68, { width: 225, align: 'center', underline: true, lineBreak: false });
+    if (s.dokter_sip) {
+      doc.font('Helvetica').fontSize(8).fillColor(SLATE)
+        .text(s.dokter_sip, sx2, signY2 + 83, { width: 225, align: 'center', lineBreak: false });
+    }
   }
 
   drawBottomFooter();

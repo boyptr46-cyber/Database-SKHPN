@@ -56,8 +56,11 @@ document.getElementById('btn-sync-now').addEventListener('click', async () => {
       res = await chrome.tabs.sendMessage(tab.id, { type: 'TRIGGER_SYNC_FROM_POPUP', includeArsip: true });
     }
     if (res && res.ok) {
+      const st = (res.record?.status_proses || 'Selesai') === 'Registrasi'
+        ? '[Registrasi — Siap Cetak Formulir]'
+        : '[Selesai — SKHPN Terbit]';
       const fld = res.savedFolder ? ` → Arsip_SKHPN\\${res.savedFolder}` : '';
-      msgEl.textContent = `✓ Berhasil! ${res.record.nama} (${res.arsipOk}/${res.totalDocs} arsip${fld}).`;
+      msgEl.textContent = `✓ Berhasil ${st} ${res.record.nama} (${res.arsipOk}/${res.totalDocs} arsip${fld}).`;
     } else {
       msgEl.textContent = 'Gagal: ' + (res?.error || 'Periksa halaman BOSS BNN & server.');
     }

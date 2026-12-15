@@ -294,13 +294,20 @@ function renderJenisBadge(val) {
   return `<span class="badge badge-info">Regular</span>`;
 }
 
+function renderStatusProsesBadge(val) {
+  const s = String(val || 'Selesai');
+  if (s.toLowerCase() === 'registrasi') return `<span class="badge badge-warn">Registrasi</span>`;
+  return `<span class="badge badge-ok">Selesai</span>`;
+}
+
 // ================= SKHPN MODULE =================
 async function loadSkhpn() {
   const q = document.getElementById('skhpn-search').value;
   const bulan = document.getElementById('skhpn-filter-bulan').value;
   const jenis = document.getElementById('skhpn-filter-jenis').value;
   const kategori = document.getElementById('skhpn-filter-kategori').value;
-  const params = new URLSearchParams({ q, bulan, jenis, kategori });
+  const status = document.getElementById('skhpn-filter-status')?.value || '';
+  const params = new URLSearchParams({ q, bulan, jenis, kategori, status });
   const rows = await api(`/api/skhpn?${params.toString()}`);
   state.skhpnList = rows;
 
@@ -314,14 +321,17 @@ async function loadSkhpn() {
     <tr>
       <td class="mono">${r.no_urut || (rows.length - i)}</td>
       <td>
-        <div class="cell-main mono" style="font-size:12px;">${esc(r.nomor_skhpn || '-')}</div>
+        <div class="cell-main mono" style="font-size:12px;">${esc(r.nomor_skhpn || '(Belum Terbit — Registrasi)')}</div>
         <div class="cell-sub">${formatDateID(r.tanggal_registrasi)} • Reg: ${esc(r.nomor_registrasi || '-')}</div>
       </td>
       <td>
         <div class="cell-main">${esc(r.nama)}</div>
         <div class="cell-sub mono">${esc(r.nik || '-')} • ${esc(r.jenis_kelamin || '-')} (${esc(r.umur || '-')})</div>
       </td>
-      <td>${renderJenisBadge(r.jenis_pemohon)}</td>
+      <td>
+        <div>${renderJenisBadge(r.jenis_pemohon)}</div>
+        <div style="margin-top:4px;">${renderStatusProsesBadge(r.status_proses)}</div>
+      </td>
       <td>
         <div><span class="badge badge-info">${esc(r.kategori_pekerjaan || '-')}</span></div>
         <div class="cell-sub">${esc(r.keperluan || '-')}</div>
@@ -329,7 +339,7 @@ async function loadSkhpn() {
       <td>${renderHasilBadge(r.terindikasi)}</td>
       <td class="actions-cell">
         <button class="btn btn-outline btn-sm" onclick="openArsipModal(${r.id}, '${esc(r.nama).replace(/'/g, "\\'")}')" title="Arsip Dokumen Pendukung">Arsip${r.arsip_count ? ` (${r.arsip_count})` : ''}</button>
-        <button class="btn btn-outline btn-sm" onclick="printSkhpnForm(${r.id})" title="Cetak Formulir Registrasi">Form</button>
+        <button class="btn btn-outline btn-sm" onclick="printSkhpnForm(${r.id})" title="Cetak Formulir Pemeriksaan SKHPN">Form</button>
         <button class="btn btn-accent btn-sm" onclick="printSkhpnCert(${r.id})" title="Cetak Lembar Hasil SKHPN">Print</button>
         <button class="btn btn-outline btn-sm" onclick="editSkhpn(${r.id})">Edit</button>
         <button class="btn btn-danger btn-sm" onclick="deleteSkhpn(${r.id})">Hapus</button>
@@ -428,7 +438,7 @@ document.querySelectorAll('[data-skhpn-jenis]').forEach((btn) => {
   });
 });
 
-['skhpn-search', 'skhpn-filter-bulan', 'skhpn-filter-jenis', 'skhpn-filter-kategori'].forEach((id) => {
+['skhpn-search', 'skhpn-filter-bulan', 'skhpn-filter-jenis', 'skhpn-filter-kategori', 'skhpn-filter-status'].forEach((id) => {
   document.getElementById(id).addEventListener('input', loadSkhpn);
   document.getElementById(id).addEventListener('change', loadSkhpn);
 });

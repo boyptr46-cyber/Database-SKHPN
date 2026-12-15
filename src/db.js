@@ -35,6 +35,7 @@ db.exec(`
     bulan TEXT,
     catatan TEXT,
     skrining_dast10 TEXT DEFAULT 'Tidak Ditemukan Indikasi Masalah',
+    status_proses TEXT DEFAULT 'Selesai',
     created_at TEXT DEFAULT (datetime('now', 'localtime'))
   );
 
@@ -160,6 +161,12 @@ db.exec(`
   CREATE INDEX IF NOT EXISTS idx_daftar_layanan_tanggal ON daftar_layanan_skhpn(tanggal);
 `);
 
+// Safe migration: add status_proses to existing skhpn table if missing
+const skhpnCols = db.prepare('PRAGMA table_info(skhpn)').all().map((c) => c.name);
+if (!skhpnCols.includes('status_proses')) {
+  db.exec(`ALTER TABLE skhpn ADD COLUMN status_proses TEXT DEFAULT 'Selesai'`);
+  db.exec(`UPDATE skhpn SET status_proses = 'Selesai' WHERE status_proses IS NULL OR TRIM(status_proses) = ''`);
+}
 // Safe migration: add jenis_alat to existing rekap_alat table if missing
 const alatCols = db.prepare('PRAGMA table_info(rekap_alat)').all().map((c) => c.name);
 if (!alatCols.includes('jenis_alat')) {
