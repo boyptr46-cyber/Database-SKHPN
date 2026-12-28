@@ -1432,9 +1432,6 @@ window.setPrintPaper = (paper) => {
   if (sheet) {
     sheet.classList.toggle('paper-f4', currentPrintPaper === 'F4');
   }
-  const footerPaper = document.querySelector('#print-content-area .paper-size-tag');
-  if (footerPaper) footerPaper.textContent = currentPrintPaper;
-
   const pdfBtn = document.getElementById('btn-download-doc-pdf');
   if (pdfBtn && currentPdfBaseUrl) {
     pdfBtn.href = `${currentPdfBaseUrl}?paper=${currentPrintPaper}`;
@@ -1471,7 +1468,7 @@ function wrapOfficialPaper(innerHtml) {
           <div class="paper-ribbon"></div>
           ${innerHtml}
           <div class="paper-bottom-footer">
-            ${esc(s.nama_instansi || 'Klinik Pratama BNNK Ciamis')} &nbsp;•&nbsp; Dokumen Resmi Pemeriksaan Kesehatan (<span class="paper-size-tag">${currentPrintPaper}</span>)
+            ${esc(s.nama_instansi || 'Klinik Pratama BNNK Ciamis')} &nbsp;•&nbsp; Dokumen Resmi Pemeriksaan Kesehatan
           </div>
         </div>
       </div>

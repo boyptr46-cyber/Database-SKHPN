@@ -2069,7 +2069,7 @@ app.get('/api/pdf/:docType/:id', (req, res) => {
     const fy = H - framePad - 18;
     doc.lineWidth(0.5).strokeColor(BORDER).moveTo(innerX, fy - 6).lineTo(innerX + innerW, fy - 6).stroke();
     doc.font('Helvetica').fontSize(7.5).fillColor(MUTED)
-      .text(`${s.nama_instansi || 'Klinik Pratama BNNK Ciamis'}  •  Dokumen Resmi Pemeriksaan Kesehatan (${paper})`, innerX, fy, { width: innerW, align: 'center', lineBreak: false });
+      .text(`${s.nama_instansi || 'Klinik Pratama BNNK Ciamis'}  •  Dokumen Resmi Pemeriksaan Kesehatan`, innerX, fy, { width: innerW, align: 'center', lineBreak: false });
   }
 
   if (docType === 'surat-sehat') {
