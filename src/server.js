@@ -7,6 +7,7 @@ const XLSX = require('xlsx');
 const PDFDocument = require('pdfkit');
 const db = require('./db');
 const { importExcelFile, BULAN_ID, getBulanFromISO } = require('./importer');
+const { registerUpdateRoute } = require('./update');
 
 const app = express();
 const PORT = process.env.PORT || 8884;
@@ -30,6 +31,7 @@ app.use((req, res, next) => {
 
 app.use(express.json({ limit: '50mb' }));
 app.use(express.static(path.join(__dirname, '..', 'public')));
+registerUpdateRoute(app, path.join(__dirname, '..'));
 
 const uploadDir = path.join(__dirname, '..', 'uploads');
 if (!fs.existsSync(uploadDir)) fs.mkdirSync(uploadDir, { recursive: true });

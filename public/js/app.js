@@ -396,6 +396,40 @@ window.deleteSkhpn = async (id) => {
 document.getElementById('btn-add-skhpn').addEventListener('click', openNewSkhpnModal);
 document.getElementById('quick-add-skhpn').addEventListener('click', openNewSkhpnModal);
 
+// ================= TOMBOL UPDATE =================
+document.getElementById('btn-update').addEventListener('click', async () => {
+  if (!confirm('Tarik versi terbaru aplikasi dari GitHub?\nData lokal Anda aman, tidak akan dihapus.')) return;
+  const btn = document.getElementById('btn-update');
+  const label = btn.innerHTML;
+  btn.disabled = true;
+  btn.textContent = 'Mengupdate...';
+  try {
+    const res = await fetch('/api/update', { method: 'POST', headers: { 'Content-Type': 'application/json' } });
+    const data = await res.json();
+    if (!res.ok || !data.ok) throw new Error(data.message || 'Update gagal.');
+    toast(data.message);
+    if (data.restarting) {
+      btn.textContent = 'Memuat ulang...';
+      // Tunggu server hidup lagi, lalu muat ulang halaman.
+      for (let i = 0; i < 40; i++) {
+        await new Promise((r) => setTimeout(r, 1000));
+        try {
+          const ping = await fetch('/api/settings', { cache: 'no-store' });
+          if (ping.ok) break;
+        } catch { /* server masih restart */ }
+      }
+      location.reload();
+    } else {
+      btn.disabled = false;
+      btn.innerHTML = label;
+    }
+  } catch (err) {
+    toast(err.message || 'Update gagal. Periksa koneksi internet lalu coba lagi.');
+    btn.disabled = false;
+    btn.innerHTML = label;
+  }
+});
+
 document.querySelectorAll('form').forEach((form) => {
   if (!form.elements.tempat_tanggal_lahir || !form.elements.umur) return;
   form.elements.tempat_tanggal_lahir.addEventListener('input', (e) => {
