@@ -13,7 +13,7 @@ const PROTECTED = new Set(['data', 'uploads', 'Arsip_SKHPN', 'node_modules', '.g
 
 function run(cmd, args, opts = {}) {
   return new Promise((resolve, reject) => {
-    execFile(cmd, args, { timeout: 180000, maxBuffer: 4 * 1024 * 1024, ...opts }, (err, stdout, stderr) => {
+    execFile(cmd, args, { timeout: 180000, maxBuffer: 4 * 1024 * 1024, windowsHide: true, ...opts }, (err, stdout, stderr) => {
       if (err) {
         err.stdout = stdout;
         err.stderr = stderr;
@@ -100,11 +100,11 @@ function restartServer(rootDir) {
   const script = `setTimeout(() => {
     const { spawn } = require('child_process');
     const child = spawn(process.execPath, [${JSON.stringify(path.join(rootDir, 'src', 'server.js'))}], {
-      cwd: ${JSON.stringify(rootDir)}, detached: true, stdio: 'ignore', env: process.env,
+      cwd: ${JSON.stringify(rootDir)}, detached: true, stdio: 'ignore', windowsHide: true, env: process.env,
     });
     child.unref();
   }, 1500);`;
-  const helper = spawn(process.execPath, ['-e', script], { detached: true, stdio: 'ignore', env: process.env });
+  const helper = spawn(process.execPath, ['-e', script], { detached: true, stdio: 'ignore', windowsHide: true, env: process.env });
   helper.unref();
   setTimeout(() => process.exit(0), 400);
 }

@@ -38,11 +38,13 @@ goto start_app
 :start_app
 echo.
 echo [OK] Menjalankan SIM-SKHPN di http://localhost:8884 ...
-start "" cmd /c "timeout /t 2 /nobreak >nul && start http://localhost:8884"
-node src\server.js
-echo.
-echo [INFO] Server berhenti. Tekan tombol apa saja untuk menutup...
-pause
+rem Server jalan tersembunyi (hidden) seperti aplikasi lain; jendela ini
+rem hanya untuk update, lalu menutup sendiri. Server tetap jalan.
+powershell -NoProfile -ExecutionPolicy Bypass -Command "Start-Process -FilePath 'node' -ArgumentList 'src\server.js' -WorkingDirectory (Get-Location).Path -WindowStyle Hidden"
+timeout /t 2 /nobreak >nul
+start http://localhost:8884
+echo [OK] SIM-SKHPN berjalan di latar belakang. Jendela ini menutup sendiri...
+timeout /t 2 /nobreak >nul
 exit /b 0
 
 :no_node
