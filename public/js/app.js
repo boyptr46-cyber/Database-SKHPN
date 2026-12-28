@@ -51,15 +51,20 @@ function formatDateID(iso) {
 }
 
 function calcAgeFromTTL(ttl) {
-  const m = String(ttl || '').match(/(\d{4})/);
-  if (!m) return '';
-  const birthYear = parseInt(m[1], 10);
-  const nowYear = new Date().getFullYear();
-  if (birthYear > 1920 && birthYear <= nowYear) {
-    return `${nowYear - birthYear} Th`;
-  }
-  return '';
+  const BULAN = { januari:0, februari:1, maret:2, april:3, mei:4, juni:5, juli:6, agustus:7, september:8, oktober:9, november:10, desember:11 };
+  const str = String(ttl || '').toLowerCase();
+  let lahir = null, m;
+  if ((m = str.match(/(\d{1,2})\s+(januari|februari|maret|april|mei|juni|juli|agustus|september|oktober|november|desember)\s+(\d{4})/))) lahir = new Date(+m[3], BULAN[m[2]], +m[1]);
+  else if ((m = str.match(/(\d{4})-(\d{1,2})-(\d{1,2})/))) lahir = new Date(+m[1], +m[2] - 1, +m[3]);
+  else if ((m = str.match(/(\d{1,2})[-\/.](\d{1,2})[-\/.](\d{4})/))) lahir = new Date(+m[3], +m[2] - 1, +m[1]);
+  else if ((m = str.match(/(\d{4})/))) lahir = new Date(+m[1], 0, 1);
+  if (!lahir || isNaN(lahir) || lahir.getFullYear() <= 1920) return '';
+  const now = new Date();
+  let umur = now.getFullYear() - lahir.getFullYear();
+  if (now.getMonth() < lahir.getMonth() || (now.getMonth() === lahir.getMonth() && now.getDate() < lahir.getDate())) umur--;
+  return umur >= 0 ? `${umur} tahun` : '';
 }
+function umurTampil(r) { return calcAgeFromTTL(r.tempat_tanggal_lahir) || (String(r.umur || '').match(/(\d+)/) ? `${String(r.umur).match(/(\d+)/)[1]} tahun` : '-'); }
 
 function terbilang(n) {
   const num = parseInt(n, 10) || 1;
@@ -326,7 +331,7 @@ async function loadSkhpn() {
       </td>
       <td>
         <div class="cell-main">${esc(r.nama)}</div>
-        <div class="cell-sub mono">${esc(r.nik || '-')} • ${esc(r.jenis_kelamin || '-')} (${esc(r.umur || '-')})</div>
+        <div class="cell-sub mono">${esc(r.nik || '-')} • ${esc(r.jenis_kelamin || '-')} (${esc(umurTampil(r))})</div>
       </td>
       <td>
         <div>${renderJenisBadge(r.jenis_pemohon)}</div>
@@ -391,11 +396,12 @@ window.deleteSkhpn = async (id) => {
 document.getElementById('btn-add-skhpn').addEventListener('click', openNewSkhpnModal);
 document.getElementById('quick-add-skhpn').addEventListener('click', openNewSkhpnModal);
 
-document.getElementById('form-skhpn').elements.tempat_tanggal_lahir.addEventListener('blur', (e) => {
-  const form = document.getElementById('form-skhpn');
-  if (!form.elements.umur.value) {
-    form.elements.umur.value = calcAgeFromTTL(e.target.value);
-  }
+document.querySelectorAll('form').forEach((form) => {
+  if (!form.elements.tempat_tanggal_lahir || !form.elements.umur) return;
+  form.elements.tempat_tanggal_lahir.addEventListener('input', (e) => {
+    const hitung = calcAgeFromTTL(e.target.value);
+    if (hitung) form.elements.umur.value = hitung;
+  });
 });
 
 document.getElementById('form-skhpn').elements.terindikasi.addEventListener('change', (e) => {
@@ -482,7 +488,7 @@ async function loadSehat() {
       </td>
       <td>
         <div class="cell-main">${esc(r.nama)}</div>
-        <div class="cell-sub">${esc(r.tempat_tanggal_lahir || '-')} (${esc(r.umur || '-')})</div>
+        <div class="cell-sub">${esc(r.tempat_tanggal_lahir || '-')} (${esc(umurTampil(r))})</div>
       </td>
       <td class="mono" style="font-size:12px;">
         BB:${esc(r.bb || '-')} TB:${esc(r.tb || '-')} TD:${esc(r.td || '-')}<br/>
@@ -598,7 +604,7 @@ async function loadBw() {
       </td>
       <td>
         <div class="cell-main">${esc(r.nama)}</div>
-        <div class="cell-sub">${esc(r.tempat_tanggal_lahir || '-')} (${esc(r.umur || '-')})</div>
+        <div class="cell-sub">${esc(r.tempat_tanggal_lahir || '-')} (${esc(umurTampil(r))})</div>
       </td>
       <td>
         <div>${esc(r.pekerjaan || '-')}</div>
@@ -711,7 +717,7 @@ async function loadSakit() {
       <td class="mono" style="font-size:12px;">${esc(r.nomor_surat || '-')}</td>
       <td>
         <div class="cell-main">${esc(r.nama)}</div>
-        <div class="cell-sub">${esc(r.pekerjaan || '-')} • ${esc(r.umur || '-')}${r.diagnosa ? ` • Dx: <b>${esc(r.diagnosa)}</b>` : ''}</div>
+        <div class="cell-sub">${esc(r.pekerjaan || '-')} • ${esc(umurTampil(r))}${r.diagnosa ? ` • Dx: <b>${esc(r.diagnosa)}</b>` : ''}</div>
       </td>
       <td>${formatDateID(r.tanggal_mulai)} s/d ${formatDateID(r.tanggal_sampai)}</td>
       <td><span class="badge badge-warn">${r.lama_hari} (${esc(r.terbilang)}) Hari</span></td>
@@ -1554,7 +1560,7 @@ window.printSkhpnCert = async (id) => {
       <table class="doc-table">
         <tr><td style="width:175px;">Nama Lengkap</td><td style="width:12px;">:</td><td><b>${esc(r.nama)}</b></td></tr>
         <tr><td>NIK</td><td>:</td><td>${esc(r.nik || '-')}</td></tr>
-        <tr><td>Tempat, Tanggal Lahir</td><td>:</td><td>${esc(r.tempat_tanggal_lahir || '-')} (${esc(r.umur || '-')})</td></tr>
+        <tr><td>Tempat, Tanggal Lahir</td><td>:</td><td>${esc(r.tempat_tanggal_lahir || '-')} (${esc(umurTampil(r))})</td></tr>
         <tr><td>Jenis Kelamin</td><td>:</td><td>${esc(r.jenis_kelamin || '-')}</td></tr>
         <tr><td>Pekerjaan</td><td>:</td><td>${esc(r.pekerjaan || '-')}</td></tr>
         <tr><td>Alamat</td><td>:</td><td>${esc(r.alamat || '-')}</td></tr>
@@ -1599,7 +1605,7 @@ window.printSuratSehat = (id) => {
       <table class="doc-table">
         <tr><td style="width:175px;">Nama Lengkap</td><td style="width:12px;">:</td><td><b>${esc(r.nama)}</b></td></tr>
         <tr><td>Tempat, Tanggal Lahir</td><td>:</td><td>${esc(r.tempat_tanggal_lahir || '-')}</td></tr>
-        <tr><td>Umur</td><td>:</td><td>${esc(r.umur || '-')}</td></tr>
+        <tr><td>Umur</td><td>:</td><td>${esc(umurTampil(r))}</td></tr>
         <tr><td>Pekerjaan</td><td>:</td><td>${esc(r.pekerjaan || '-')}</td></tr>
         <tr><td>Alamat</td><td>:</td><td>${esc(r.alamat || '-')}</td></tr>
       </table>
@@ -1654,7 +1660,7 @@ window.printButaWarna = (id) => {
       <table class="doc-table">
         <tr><td style="width:175px;">Nama Lengkap</td><td style="width:12px;">:</td><td><b>${esc(r.nama)}</b></td></tr>
         <tr><td>Tempat, Tanggal Lahir</td><td>:</td><td>${esc(r.tempat_tanggal_lahir || '-')}</td></tr>
-        <tr><td>Umur</td><td>:</td><td>${esc(r.umur || '-')}</td></tr>
+        <tr><td>Umur</td><td>:</td><td>${esc(umurTampil(r))}</td></tr>
         <tr><td>Pekerjaan</td><td>:</td><td>${esc(r.pekerjaan || '-')}</td></tr>
         <tr><td>Alamat</td><td>:</td><td>${esc(r.alamat || '-')}</td></tr>
       </table>
@@ -1693,7 +1699,7 @@ window.printSuratSakit = (id) => {
       <table class="doc-table">
         <tr><td style="width:175px;">Nama Lengkap</td><td style="width:12px;">:</td><td><b>${esc(r.nama)}</b></td></tr>
         <tr><td>Tempat, Tanggal Lahir</td><td>:</td><td>${esc(r.tempat_tanggal_lahir || '-')}</td></tr>
-        <tr><td>Umur</td><td>:</td><td>${esc(r.umur || '-')}</td></tr>
+        <tr><td>Umur</td><td>:</td><td>${esc(umurTampil(r))}</td></tr>
         <tr><td>Pekerjaan</td><td>:</td><td>${esc(r.pekerjaan || '-')}</td></tr>
         <tr><td>Alamat</td><td>:</td><td>${esc(r.alamat || '-')}</td></tr>
       </table>

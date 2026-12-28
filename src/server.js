@@ -296,7 +296,7 @@ app.post('/api/skhpn', (req, res) => {
       b.nik || '', String(b.nama).trim(), b.tempat_tanggal_lahir || '', b.jenis_kelamin || 'Laki-laki',
       b.alamat || '', b.pekerjaan || '', b.kategori_pekerjaan || 'Pekerjaan',
       b.jenis_pemohon || 'Regular', b.keperluan || '', b.no_ponsel || '', b.email || '',
-      terindikasi, b.umur || '', bulan, b.catatan || '', dast, statusProses
+      terindikasi, ensureUmur(b.umur, b.tempat_tanggal_lahir), bulan, b.catatan || '', dast, statusProses
     );
 
     if (statusProses === 'Selesai' && b.potong_stok_alat !== false) {
@@ -336,7 +336,7 @@ app.put('/api/skhpn/:id', (req, res) => {
     b.jenis_kelamin ?? existing.jenis_kelamin, b.alamat ?? existing.alamat, b.pekerjaan ?? existing.pekerjaan,
     b.kategori_pekerjaan ?? existing.kategori_pekerjaan, b.jenis_pemohon ?? existing.jenis_pemohon,
     b.keperluan ?? existing.keperluan, b.no_ponsel ?? existing.no_ponsel, b.email ?? existing.email,
-    terindikasi, b.umur ?? existing.umur, bulan, b.catatan ?? existing.catatan, dast, statusProses,
+    terindikasi, ensureUmur(b.umur ?? existing.umur, b.tempat_tanggal_lahir ?? existing.tempat_tanggal_lahir), bulan, b.catatan ?? existing.catatan, dast, statusProses,
     req.params.id
   );
 
@@ -379,12 +379,34 @@ function guessKategoriFromKeperluan(keperluan, pekerjaan) {
   return 'Lain - Lain';
 }
 
-function calcAgeStr(ttl) {
-  const m = String(ttl || '').match(/(\d{4})/);
-  if (!m) return '';
-  const y = parseInt(m[1], 10);
-  const now = new Date().getFullYear();
-  return (y > 1920 && y <= now) ? `${now - y} Th` : '';
+const BULAN_UMUR = { januari:0, februari:1, maret:2, april:3, mei:4, juni:5, juli:6, agustus:7, september:8, oktober:9, november:10, desember:11 };
+function parseTanggalLahir(ttl) {
+  const str = String(ttl || '').toLowerCase();
+  let m = str.match(/(\d{1,2})\s+(januari|februari|maret|april|mei|juni|juli|agustus|september|oktober|november|desember)\s+(\d{4})/);
+  if (m) return new Date(+m[3], BULAN_UMUR[m[2]], +m[1]);
+  m = str.match(/(\d{4})-(\d{1,2})-(\d{1,2})/);
+  if (m) return new Date(+m[1], +m[2] - 1, +m[3]);
+  m = str.match(/(\d{1,2})[-\/.](\d{1,2})[-\/.](\d{4})/);
+  if (m) return new Date(+m[3], +m[2] - 1, +m[1]);
+  m = str.match(/(\d{4})/);
+  if (m) return new Date(+m[1], 0, 1);
+  return null;
+}
+function calcAgeStr(ttl, ref = new Date()) {
+  const lahir = parseTanggalLahir(ttl);
+  if (!lahir || isNaN(lahir) || lahir.getFullYear() <= 1920 || lahir > ref) return '';
+  let umur = ref.getFullYear() - lahir.getFullYear();
+  const belumUltah = ref.getMonth() < lahir.getMonth() || (ref.getMonth() === lahir.getMonth() && ref.getDate() < lahir.getDate());
+  if (belumUltah) umur--;
+  return umur >= 0 ? `${umur} tahun` : '';
+}
+// Umur tidak boleh kosong: hitung dari tanggal lahir; bila tidak bisa, penanda jelas.
+function ensureUmur(umur, ttl) {
+  const hitung = calcAgeStr(ttl);
+  if (hitung) return hitung;
+  const ada = String(umur || '').trim();
+  if (ada) { const n = ada.match(/(\d+)/); return n ? `${n[1]} tahun` : ada; }
+  return '-';
 }
 
 function sanitizeFileSegment(s) {
@@ -402,7 +424,7 @@ app.post('/api/skhpn/sync-boss', (req, res) => {
   const jenisPemohon = (rawJenis.includes('0') || rawJenis.includes('nol') || rawJenis.includes('gratis')) ? '0 Rupiah' : 'Regular';
   const terindikasi = String(b.terindikasi || 'Tidak Terindikasi').trim() || 'Tidak Terindikasi';
   const dast = String(b.skrining_dast10 || 'Tidak ada masalah yang dilaporkan').trim();
-  const umur = String(b.umur || '').trim() || calcAgeStr(b.tempat_tanggal_lahir);
+  const umur = ensureUmur(b.umur, b.tempat_tanggal_lahir);
   const kategori = String(b.kategori_pekerjaan || '').trim() || guessKategoriFromKeperluan(b.keperluan, b.pekerjaan);
   const noReg = String(b.nomor_registrasi || '').trim();
   const noSkhpn = String(b.nomor_skhpn || '').trim();
@@ -432,7 +454,7 @@ app.post('/api/skhpn/sync-boss', (req, res) => {
       b.jenis_kelamin || existing.jenis_kelamin, b.alamat || existing.alamat,
       b.pekerjaan || existing.pekerjaan, kategori, jenisPemohon,
       b.keperluan || existing.keperluan, b.no_ponsel || existing.no_ponsel,
-      b.email || existing.email, terindikasi, umur || existing.umur, bulan, dast, finalStatus, existing.id
+      b.email || existing.email, terindikasi, umur, bulan, dast, finalStatus, existing.id
     );
     if (finalStatus === 'Selesai' && b.potong_stok_alat !== false) {
       ensureAlatDeductedForSkhpn(existing.id, tglReg, jenisPemohon, nama);
@@ -634,7 +656,7 @@ app.post('/api/surat-sehat', (req, res) => {
     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `).run(
     noUrut, b.nomor_surat || '', String(b.nama).trim(), b.tempat_tanggal_lahir || '',
-    b.umur || '', b.alamat || '', b.pekerjaan || '', b.keperluan || '',
+    ensureUmur(b.umur, b.tempat_tanggal_lahir), b.alamat || '', b.pekerjaan || '', b.keperluan || '',
     b.bb || '', b.tb || '', b.td || '', b.nadi || '', b.respirasi || '', b.suhu || '',
     b.status_sehat || 'SEHAT', b.status_buta_warna || 'TIDAK BUTA WARNA',
     b.tanggal || new Date().toISOString().slice(0, 10)
@@ -653,7 +675,7 @@ app.put('/api/surat-sehat/:id', (req, res) => {
     WHERE id=?
   `).run(
     b.no_urut ?? ex.no_urut, b.nomor_surat ?? ex.nomor_surat, b.nama ?? ex.nama,
-    b.tempat_tanggal_lahir ?? ex.tempat_tanggal_lahir, b.umur ?? ex.umur, b.alamat ?? ex.alamat,
+    b.tempat_tanggal_lahir ?? ex.tempat_tanggal_lahir, ensureUmur(b.umur ?? ex.umur, b.tempat_tanggal_lahir ?? ex.tempat_tanggal_lahir), b.alamat ?? ex.alamat,
     b.pekerjaan ?? ex.pekerjaan, b.keperluan ?? ex.keperluan, b.bb ?? ex.bb, b.tb ?? ex.tb,
     b.td ?? ex.td, b.nadi ?? ex.nadi, b.respirasi ?? ex.respirasi, b.suhu ?? ex.suhu,
     b.status_sehat ?? ex.status_sehat, b.status_buta_warna ?? ex.status_buta_warna,
@@ -702,7 +724,7 @@ app.post('/api/surat-buta-warna', (req, res) => {
     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `).run(
     noUrut, b.nomor_surat || '', String(b.nama).trim(), b.tempat_tanggal_lahir || '',
-    b.umur || '', b.alamat || '', b.pekerjaan || '', b.keperluan || '',
+    ensureUmur(b.umur, b.tempat_tanggal_lahir), b.alamat || '', b.pekerjaan || '', b.keperluan || '',
     b.status_buta_warna || 'TIDAK BUTA WARNA',
     b.tanggal || new Date().toISOString().slice(0, 10)
   );
@@ -720,7 +742,7 @@ app.put('/api/surat-buta-warna/:id', (req, res) => {
     WHERE id=?
   `).run(
     b.no_urut ?? ex.no_urut, b.nomor_surat ?? ex.nomor_surat, b.nama ?? ex.nama,
-    b.tempat_tanggal_lahir ?? ex.tempat_tanggal_lahir, b.umur ?? ex.umur, b.alamat ?? ex.alamat,
+    b.tempat_tanggal_lahir ?? ex.tempat_tanggal_lahir, ensureUmur(b.umur ?? ex.umur, b.tempat_tanggal_lahir ?? ex.tempat_tanggal_lahir), b.alamat ?? ex.alamat,
     b.pekerjaan ?? ex.pekerjaan, b.keperluan ?? ex.keperluan,
     b.status_buta_warna ?? ex.status_buta_warna, b.tanggal ?? ex.tanggal, req.params.id
   );
@@ -769,7 +791,7 @@ app.post('/api/surat-sakit', (req, res) => {
     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `).run(
     noUrut, b.nomor_surat || '', String(b.nama).trim(), b.tempat_tanggal_lahir || '',
-    b.umur || '', b.alamat || '', b.pekerjaan || '',
+    ensureUmur(b.umur, b.tempat_tanggal_lahir), b.alamat || '', b.pekerjaan || '',
     b.tanggal_mulai || new Date().toISOString().slice(0, 10),
     b.tanggal_sampai || b.tanggal_mulai || new Date().toISOString().slice(0, 10),
     lama, terbilang, String(b.diagnosa || '').trim()
@@ -790,7 +812,7 @@ app.put('/api/surat-sakit/:id', (req, res) => {
     WHERE id=?
   `).run(
     b.no_urut ?? ex.no_urut, b.nomor_surat ?? ex.nomor_surat, b.nama ?? ex.nama,
-    b.tempat_tanggal_lahir ?? ex.tempat_tanggal_lahir, b.umur ?? ex.umur, b.alamat ?? ex.alamat,
+    b.tempat_tanggal_lahir ?? ex.tempat_tanggal_lahir, ensureUmur(b.umur ?? ex.umur, b.tempat_tanggal_lahir ?? ex.tempat_tanggal_lahir), b.alamat ?? ex.alamat,
     b.pekerjaan ?? ex.pekerjaan, b.tanggal_mulai ?? ex.tanggal_mulai,
     b.tanggal_sampai ?? ex.tanggal_sampai, lama, terbilang,
     b.diagnosa ?? ex.diagnosa ?? '', req.params.id
@@ -1835,7 +1857,7 @@ app.get('/api/export/:type', (req, res) => {
     const rows = db.prepare('SELECT * FROM surat_sehat ORDER BY no_urut ASC, id ASC').all();
     const data = rows.map((r, i) => ({
       NO: i + 1, 'NOMOR SURAT': r.nomor_surat, NAMA: r.nama, TTL: r.tempat_tanggal_lahir,
-      UMUR: r.umur, ALAMAT: r.alamat, PEKERJAAN: r.pekerjaan, KEPERLUAN: r.keperluan,
+      UMUR: ensureUmur(r.umur, r.tempat_tanggal_lahir), ALAMAT: r.alamat, PEKERJAAN: r.pekerjaan, KEPERLUAN: r.keperluan,
       BB: r.bb, TB: r.tb, TD: r.td, NADI: r.nadi, RESPIRASI: r.respirasi, SUHU: r.suhu,
       'STATUS SEHAT': r.status_sehat, TANGGAL: r.tanggal,
     }));
@@ -1845,7 +1867,7 @@ app.get('/api/export/:type', (req, res) => {
     const rows = db.prepare('SELECT * FROM surat_buta_warna ORDER BY no_urut ASC, id ASC').all();
     const data = rows.map((r, i) => ({
       NO: i + 1, 'NOMOR SURAT': r.nomor_surat, NAMA: r.nama, TTL: r.tempat_tanggal_lahir,
-      UMUR: r.umur, ALAMAT: r.alamat, PEKERJAAN: r.pekerjaan, KEPERLUAN: r.keperluan,
+      UMUR: ensureUmur(r.umur, r.tempat_tanggal_lahir), ALAMAT: r.alamat, PEKERJAAN: r.pekerjaan, KEPERLUAN: r.keperluan,
       'HASIL BUTA WARNA': r.status_buta_warna, TANGGAL: r.tanggal,
     }));
     XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(data), 'SURAT BUTA WARNA');
@@ -1854,7 +1876,7 @@ app.get('/api/export/:type', (req, res) => {
     const rows = db.prepare('SELECT * FROM surat_sakit ORDER BY no_urut ASC, id ASC').all();
     const data = rows.map((r, i) => ({
       NO: i + 1, 'NOMOR SURAT': r.nomor_surat, NAMA: r.nama, TTL: r.tempat_tanggal_lahir,
-      UMUR: r.umur, ALAMAT: r.alamat, PEKERJAAN: r.pekerjaan,
+      UMUR: ensureUmur(r.umur, r.tempat_tanggal_lahir), ALAMAT: r.alamat, PEKERJAAN: r.pekerjaan,
       'DIAGNOSA DOKTER': r.diagnosa || '-',
       'TANGGAL MULAI': r.tanggal_mulai, 'SAMPAI': r.tanggal_sampai,
       'LAMA (HARI)': r.lama_hari, TERBILANG: r.terbilang,
@@ -2059,7 +2081,7 @@ app.get('/api/pdf/:docType/:id', (req, res) => {
     drawIdentityCard([
       ['Nama Lengkap', r.nama, true],
       ['Tempat, Tanggal Lahir', r.tempat_tanggal_lahir, false],
-      ['Umur', r.umur, false],
+      ['Umur', ensureUmur(r.umur, r.tempat_tanggal_lahir), false],
       ['Pekerjaan', r.pekerjaan, false],
       ['Alamat', r.alamat, false],
     ]);
@@ -2109,7 +2131,7 @@ app.get('/api/pdf/:docType/:id', (req, res) => {
     drawIdentityCard([
       ['Nama Lengkap', r.nama, true],
       ['Tempat, Tanggal Lahir', r.tempat_tanggal_lahir, false],
-      ['Umur', r.umur, false],
+      ['Umur', ensureUmur(r.umur, r.tempat_tanggal_lahir), false],
       ['Pekerjaan', r.pekerjaan, false],
       ['Alamat', r.alamat, false],
     ]);
@@ -2137,7 +2159,7 @@ app.get('/api/pdf/:docType/:id', (req, res) => {
     drawIdentityCard([
       ['Nama Lengkap', r.nama, true],
       ['Tempat, Tanggal Lahir', r.tempat_tanggal_lahir, false],
-      ['Umur', r.umur, false],
+      ['Umur', ensureUmur(r.umur, r.tempat_tanggal_lahir), false],
       ['Pekerjaan', r.pekerjaan, false],
       ['Alamat', r.alamat, false],
     ]);
@@ -2178,7 +2200,7 @@ app.get('/api/pdf/:docType/:id', (req, res) => {
     drawIdentityCard([
       ['Nama Lengkap', r.nama, true],
       ['NIK', r.nik, false],
-      ['Tempat, Tanggal Lahir', `${r.tempat_tanggal_lahir || '-'} (${r.umur || '-'})`, false],
+      ['Tempat, Tanggal Lahir', `${r.tempat_tanggal_lahir || '-'} (${ensureUmur(r.umur, r.tempat_tanggal_lahir)})`, false],
       ['Jenis Kelamin', r.jenis_kelamin, false],
       ['Pekerjaan', r.pekerjaan, false],
       ['Alamat', r.alamat, false],
