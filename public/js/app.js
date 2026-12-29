@@ -1543,16 +1543,16 @@ function buildFormulirSkhpnV9Html(r, opts = {}) {
   const isL = /^l/i.test(String(r.jenis_kelamin || ''));
   const isP = /^p/i.test(String(r.jenis_kelamin || ''));
   const cb = (on) => (on ? '☑' : '☐');
-  const td = 'border:1px solid #334155;padding:4px 7px;vertical-align:top;';
+  const td = 'border:1px solid #334155;padding:6px 8px;vertical-align:top;';
   const tbl = 'width:100%;border-collapse:collapse;table-layout:fixed;';
   const sec = (t) => '<table style="' + tbl + 'margin-top:8px;"><tr><td style="' + td + 'background:#0b2545;color:#fff;font-weight:700;font-family:Inter,sans-serif;font-size:11.5px;letter-spacing:.4px;">' + t + '</td></tr></table>';
-  const chk = (label) => '<span style="display:inline-block;margin-right:14px;white-space:nowrap;">☐ ' + label + '</span>';
+  const chk = (label) => '<span style="display:inline-block;margin-right:16px;white-space:nowrap;">☐ ' + label + '</span>';
   const noLine = opts.registrasiAwal
     ? '<div style="text-align:right;margin:4px 0 2px;">No Registrasi _______________________</div>'
     : '<div style="text-align:right;margin:4px 0 2px;">NO. ' + esc(r.no_urut || '________') + ' &nbsp;|&nbsp; NO. REG : ' + esc(r.nomor_registrasi || '-') + '</div>';
   const html = buildKopSurat() +
-    '<div style="font-size:12.5px;line-height:1.5;">' + noLine +
-    '<div style="text-align:center;font-weight:700;font-size:15px;line-height:1.35;margin:2px 0 4px;">FORMULIR<br/>SURAT KETERANGAN HASIL PEMERIKSAAN NARKOTIKA</div>' +
+    '<div style="font-size:' + (currentPrintPaper === 'F4' ? '15.5px' : '14px') + ';line-height:1.55;">' + noLine +
+    '<div style="text-align:center;font-weight:700;font-size:17px;line-height:1.4;margin:4px 0 6px;">FORMULIR<br/>SURAT KETERANGAN HASIL PEMERIKSAAN NARKOTIKA</div>' +
     sec('I. IDENTITAS DIRI &amp; PERNYATAAN KESEDIAAN') +
     '<table style="' + tbl + '">' +
     '<tr><td style="' + td + 'width:55%;">Nama : <b>' + esc(r.nama || '-') + '</b></td><td style="' + td + '">Jenis Kelamin : ' + cb(isL) + ' Laki-laki &nbsp;&nbsp; ' + cb(isP) + ' Perempuan</td></tr>' +
@@ -1562,7 +1562,7 @@ function buildFormulirSkhpnV9Html(r, opts = {}) {
     '<tr><td style="' + td + '" colspan="2">Keperluan : ' + esc(r.keperluan || '-') + '</td></tr></table>' +
     '<table style="' + tbl + '"><tr>' +
     '<td style="' + td + 'width:62%;text-align:justify;">Dengan ini saya menyatakan bersedia diambil urine saya untuk dilakukan pemeriksaan terhadap Zat Psikoaktif (Narkotika, Psikotropika dan Zat Adiktif Lainnya) dan bersedia memberikan keterangan yang diperlukan dengan sebenar-benarnya.</td>' +
-    '<td style="' + td + 'text-align:center;"><div>' + esc(s.kota || 'Ciamis') + ', ' + formatDateID(r.tanggal_registrasi) + '</div><div>Yang Menyatakan,</div><div style="height:38px;"></div><div><b>( ' + esc(r.nama || '................................') + ' )</b></div></td></tr></table>' +
+    '<td style="' + td + 'text-align:center;"><div>' + esc(s.kota || 'Ciamis') + ', ' + formatDateID(r.tanggal_registrasi) + '</div><div>Yang Menyatakan,</div><div style="height:52px;"></div><div><b>( ' + esc(r.nama || '................................') + ' )</b></div></td></tr></table>' +
     sec('II. ANAMNESA (Lingkari/Centang salah satu)') +
     '<table style="' + tbl + '">' +
     '<tr><td style="' + td + '">1. Apakah Saudara pernah berobat ke dokter dalam 1 minggu terakhir ini? &nbsp; ' + chk('Pernah') + chk('Tidak Pernah') + '<br/>&nbsp;&nbsp;&nbsp;Terakhir berobat tanggal : ........................ &nbsp;&nbsp; Bukti resep : ' + chk('Ada') + chk('Tidak Ada') + '<br/>&nbsp;&nbsp;&nbsp;Diagnosa penyakit : ........................................................................................................<br/>&nbsp;&nbsp;&nbsp;Obat yang diberikan : &nbsp; 1. ........................ &nbsp;&nbsp; 2. ........................ &nbsp;&nbsp; 3. ........................</td></tr>' +
@@ -1573,23 +1573,23 @@ function buildFormulirSkhpnV9Html(r, opts = {}) {
     '<td style="' + td + '">TD<br/>......../........ mmHg</td><td style="' + td + '">N/P<br/>........ x/mnt</td><td style="' + td + '">R<br/>........ x/mnt</td><td style="' + td + '">S<br/>........ °C</td><td style="' + td + '">BB<br/>........ kg</td><td style="' + td + '">TB<br/>........ cm</td></tr></table>' +
     '<table style="' + tbl + '"><tr>' +
     '<td style="' + td + 'width:55%;"><div style="font-weight:700;text-align:center;margin-bottom:4px;">PEMERIKSAAN FISIK</div>' +
-    '<table style="width:100%;border-collapse:collapse;line-height:1.45;"><colgroup><col style="width:108px;"/><col style="width:10px;"/><col/></colgroup>' +
-    '<tr><td style="padding:2px 0;vertical-align:top;white-space:nowrap;">Keadaan Umum</td><td style="padding:2px 0;vertical-align:top;">:</td><td style="padding:2px 0 2px 4px;vertical-align:top;">' + chk('Baik') + chk('Sedang') + chk('Buruk') + '</td></tr>' +
-    '<tr><td style="padding:2px 0;vertical-align:top;white-space:nowrap;">Kesadaran</td><td style="padding:2px 0;vertical-align:top;">:</td><td style="padding:2px 0 2px 4px;vertical-align:top;">' + chk('Compos Mentis') + chk('Lainnya : ................') + '</td></tr>' +
-    '<tr><td style="padding:2px 0;vertical-align:top;white-space:nowrap;">Penampilan</td><td style="padding:2px 0;vertical-align:top;">:</td><td style="padding:2px 0 2px 4px;vertical-align:top;">' + chk('Rapi') + chk('Tidak Rapi') + '</td></tr>' +
-    '<tr><td style="padding:2px 0;vertical-align:top;white-space:nowrap;">Cara Berjalan</td><td style="padding:2px 0;vertical-align:top;">:</td><td style="padding:2px 0 2px 4px;vertical-align:top;">' + chk('Normal') + chk('Tidak Normal') + '</td></tr>' +
-    '<tr><td style="padding:2px 0;vertical-align:top;white-space:nowrap;">Cara Bicara</td><td style="padding:2px 0;vertical-align:top;">:</td><td style="padding:2px 0 2px 4px;vertical-align:top;">' + chk('Lancar') + chk('Tidak Lancar') + '</td></tr>' +
-    '<tr><td colspan="3" style="padding:6px 0 2px;font-weight:700;">Mata</td></tr>' +
-    '<tr><td style="padding:2px 0 2px 14px;vertical-align:top;white-space:nowrap;">Konjungtiva</td><td style="padding:2px 0;vertical-align:top;">:</td><td style="padding:2px 0 2px 4px;vertical-align:top;">' + chk('Tidak Anemis') + chk('Anemis') + '</td></tr>' +
-    '<tr><td style="padding:2px 0 2px 14px;vertical-align:top;white-space:nowrap;">Sklera</td><td style="padding:2px 0;vertical-align:top;">:</td><td style="padding:2px 0 2px 4px;vertical-align:top;">' + chk('Tidak Ikterik') + chk('Ikterik') + '</td></tr>' +
-    '<tr><td style="padding:2px 0 2px 14px;vertical-align:top;white-space:nowrap;">Pupil</td><td style="padding:2px 0;vertical-align:top;">:</td><td style="padding:2px 0 2px 4px;vertical-align:top;">' + chk('Isokor') + chk('Anisokor') + '</td></tr>' +
-    '<tr><td colspan="3" style="padding:6px 0 2px;font-weight:700;">Ekstremitas</td></tr>' +
-    '<tr><td style="padding:2px 0 2px 14px;vertical-align:top;white-space:nowrap;">Needle Track</td><td style="padding:2px 0;vertical-align:top;">:</td><td style="padding:2px 0 2px 4px;vertical-align:top;">' + chk('Tidak Ada') + chk('Ada') + '</td></tr>' +
-    '<tr><td style="padding:2px 0 2px 14px;vertical-align:top;white-space:nowrap;">Tremor</td><td style="padding:2px 0;vertical-align:top;">:</td><td style="padding:2px 0 2px 4px;vertical-align:top;">' + chk('Tidak Ada') + chk('Ada') + '</td></tr>' +
-    '<tr><td style="padding:2px 0;vertical-align:top;white-space:nowrap;">Lainnya</td><td style="padding:2px 0;vertical-align:top;">:</td><td style="padding:2px 0 2px 4px;vertical-align:top;">................................................</td></tr></table></td>' +
+    '<table style="width:100%;border-collapse:collapse;line-height:1.55;"><colgroup><col style="width:122px;"/><col style="width:10px;"/><col/></colgroup>' +
+    '<tr><td style="padding:3.5px 0;vertical-align:top;white-space:nowrap;">Keadaan Umum</td><td style="padding:3.5px 0;vertical-align:top;">:</td><td style="padding:3.5px 0 2px 4px;vertical-align:top;">' + chk('Baik') + chk('Sedang') + chk('Buruk') + '</td></tr>' +
+    '<tr><td style="padding:3.5px 0;vertical-align:top;white-space:nowrap;">Kesadaran</td><td style="padding:3.5px 0;vertical-align:top;">:</td><td style="padding:3.5px 0 2px 4px;vertical-align:top;">' + chk('Compos Mentis') + chk('Lainnya : ................') + '</td></tr>' +
+    '<tr><td style="padding:3.5px 0;vertical-align:top;white-space:nowrap;">Penampilan</td><td style="padding:3.5px 0;vertical-align:top;">:</td><td style="padding:3.5px 0 2px 4px;vertical-align:top;">' + chk('Rapi') + chk('Tidak Rapi') + '</td></tr>' +
+    '<tr><td style="padding:3.5px 0;vertical-align:top;white-space:nowrap;">Cara Berjalan</td><td style="padding:3.5px 0;vertical-align:top;">:</td><td style="padding:3.5px 0 2px 4px;vertical-align:top;">' + chk('Normal') + chk('Tidak Normal') + '</td></tr>' +
+    '<tr><td style="padding:3.5px 0;vertical-align:top;white-space:nowrap;">Cara Bicara</td><td style="padding:3.5px 0;vertical-align:top;">:</td><td style="padding:3.5px 0 2px 4px;vertical-align:top;">' + chk('Lancar') + chk('Tidak Lancar') + '</td></tr>' +
+    '<tr><td colspan="3" style="padding:9px 0 4px;font-weight:700;">Mata</td></tr>' +
+    '<tr><td style="padding:3.5px 0 2px 14px;vertical-align:top;white-space:nowrap;">Konjungtiva</td><td style="padding:3.5px 0;vertical-align:top;">:</td><td style="padding:3.5px 0 2px 4px;vertical-align:top;">' + chk('Tidak Anemis') + chk('Anemis') + '</td></tr>' +
+    '<tr><td style="padding:3.5px 0 2px 14px;vertical-align:top;white-space:nowrap;">Sklera</td><td style="padding:3.5px 0;vertical-align:top;">:</td><td style="padding:3.5px 0 2px 4px;vertical-align:top;">' + chk('Tidak Ikterik') + chk('Ikterik') + '</td></tr>' +
+    '<tr><td style="padding:3.5px 0 2px 14px;vertical-align:top;white-space:nowrap;">Pupil</td><td style="padding:3.5px 0;vertical-align:top;">:</td><td style="padding:3.5px 0 2px 4px;vertical-align:top;">' + chk('Isokor') + chk('Anisokor') + '</td></tr>' +
+    '<tr><td colspan="3" style="padding:9px 0 4px;font-weight:700;">Ekstremitas</td></tr>' +
+    '<tr><td style="padding:3.5px 0 2px 14px;vertical-align:top;white-space:nowrap;">Needle Track</td><td style="padding:3.5px 0;vertical-align:top;">:</td><td style="padding:3.5px 0 2px 4px;vertical-align:top;">' + chk('Tidak Ada') + chk('Ada') + '</td></tr>' +
+    '<tr><td style="padding:3.5px 0 2px 14px;vertical-align:top;white-space:nowrap;">Tremor</td><td style="padding:3.5px 0;vertical-align:top;">:</td><td style="padding:3.5px 0 2px 4px;vertical-align:top;">' + chk('Tidak Ada') + chk('Ada') + '</td></tr>' +
+    '<tr><td style="padding:3.5px 0;vertical-align:top;white-space:nowrap;">Lainnya</td><td style="padding:3.5px 0;vertical-align:top;">:</td><td style="padding:3.5px 0 2px 4px;vertical-align:top;">................................................</td></tr></table></td>' +
     '<td style="' + td + '"><div style="font-weight:700;text-align:center;margin-bottom:4px;">PEMERIKSAAN PSIKIATRIS</div>' +
     'Alur Pembicaraan : ' + chk('Koheren') + chk('Inkoheren') + '<br/>Waham : ' + chk('Ada') + chk('Tidak Ada') + '<br/>Halusinasi : ' + chk('Ada') + chk('Tidak Ada') + '<br/>Lainnya : ................................................' +
-    '<div style="text-align:center;margin-top:8px;"><div>' + esc(s.kota || 'Ciamis') + ', ' + formatDateID(r.tanggal_registrasi) + '</div><div>Pemeriksa,</div><div style="height:40px;"></div><div>( ........................ )</div></div></td></tr></table>' +
+    '<div style="text-align:center;margin-top:8px;"><div>' + esc(s.kota || 'Ciamis') + ', ' + formatDateID(r.tanggal_registrasi) + '</div><div>Pemeriksa,</div><div style="height:56px;"></div><div>( ........................ )</div></div></td></tr></table>' +
     '</div>';
   return html;
 }
