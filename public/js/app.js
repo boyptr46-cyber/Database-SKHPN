@@ -1996,28 +1996,16 @@ window.cetakRegistrasiAwal = (id) => {
   };
   // Pilihan kertas A4/F4 ada di header modal pratinjau (toggle Kertas);
   // tombol Print dan Simpan PDF mengikuti ukuran yang dipilih.
-  showPrintModal('Formulir Registrasi Awal — ' + item.nama, buildFormulirSkhpnV9Html(r, { registrasiAwal: true }), '');
+  // Print = dialog print kertas (window.print). Simpan PDF = unduh file PDF
+  // langsung dari server (tanpa dialog print), ukuran & nama file sesuai kertas.
+  const pdfUrl = '/api/pdf/registrasi-awal/0?nama=' + encodeURIComponent(item.nama || '') +
+    '&nik=' + encodeURIComponent(item.nik || '') +
+    '&no_hp=' + encodeURIComponent(item.no_hp || '') +
+    '&kategori=' + encodeURIComponent(item.kategori_keperluan || '') +
+    '&tanggal=' + encodeURIComponent(item.tanggal_registrasi || '');
+  showPrintModal('Formulir Registrasi Awal — ' + item.nama, buildFormulirSkhpnV9Html(r, { registrasiAwal: true }), pdfUrl);
   // Khusus Registrasi Awal: tanpa footer biru dokumen resmi
   document.querySelector('#print-content-area .paper-bottom-footer')?.remove();
-  // Simpan PDF: data lokal (tanpa record server), jadi unduh lewat dialog print
-  // browser dengan @page size sesuai kertas terpilih (A4/F4).
-  const oldPdfBtn = document.getElementById('btn-download-doc-pdf');
-  if (oldPdfBtn) {
-    const pdfBtn = oldPdfBtn.cloneNode(true);
-    oldPdfBtn.replaceWith(pdfBtn);
-    pdfBtn.style.display = 'inline-flex';
-    pdfBtn.removeAttribute('target');
-    pdfBtn.href = 'javascript:void(0)';
-    pdfBtn.addEventListener('click', (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      setPrintPaper(currentPrintPaper);
-      const prevTitle = document.title;
-      const safeName = String(item.nama || 'Pemohon').trim().replace(/\s+/g, '_');
-      document.title = safeName + '_Registrasi-Awal_(' + currentPrintPaper + ')';
-      setTimeout(() => { window.print(); setTimeout(() => { document.title = prevTitle; }, 500); }, 50);
-    });
-  }
 };
 
 loadRegistrasiAwal();
