@@ -1563,10 +1563,6 @@ function buildFormulirSkhpnV9Html(r, opts = {}) {
     '<table style="' + tbl + '"><tr>' +
     '<td style="' + td + 'width:62%;text-align:justify;">Dengan ini saya menyatakan bersedia diambil urine saya untuk dilakukan pemeriksaan terhadap Zat Psikoaktif (Narkotika, Psikotropika dan Zat Adiktif Lainnya) dan bersedia memberikan keterangan yang diperlukan dengan sebenar-benarnya.</td>' +
     '<td style="' + td + 'text-align:center;"><div>' + esc(s.kota || 'Ciamis') + ', ' + formatDateID(r.tanggal_registrasi) + '</div><div>Yang Menyatakan,</div><div style="height:38px;"></div><div><b>( ' + esc(r.nama || '................................') + ' )</b></div></td></tr></table>' +
-    sec('PETUGAS PEMERIKSA') +
-    '<table style="' + tbl + '">' +
-    '<tr><td style="' + td + 'width:55%;">1. Nama : ........................................</td><td style="' + td + '">No. Identitas : ................................</td></tr>' +
-    '<tr><td style="' + td + '">2. Nama : ........................................</td><td style="' + td + '">No. Identitas : ................................</td></tr></table>' +
     sec('II. ANAMNESA (Lingkari/Centang salah satu)') +
     '<table style="' + tbl + '">' +
     '<tr><td style="' + td + '">1. Apakah Saudara pernah berobat ke dokter dalam 1 minggu terakhir ini? &nbsp; ' + chk('Pernah') + chk('Tidak Pernah') + '<br/>&nbsp;&nbsp;&nbsp;Terakhir berobat tanggal : ........................ &nbsp;&nbsp; Bukti resep : ' + chk('Ada') + chk('Tidak Ada') + '<br/>&nbsp;&nbsp;&nbsp;Diagnosa penyakit : ........................................................................................................<br/>&nbsp;&nbsp;&nbsp;Obat yang diberikan : &nbsp; 1. ........................ &nbsp;&nbsp; 2. ........................ &nbsp;&nbsp; 3. ........................</td></tr>' +
@@ -1593,7 +1589,7 @@ function buildFormulirSkhpnV9Html(r, opts = {}) {
     '<tr><td style="padding:2px 0;vertical-align:top;white-space:nowrap;">Lainnya</td><td style="padding:2px 0;vertical-align:top;">:</td><td style="padding:2px 0 2px 4px;vertical-align:top;">................................................</td></tr></table></td>' +
     '<td style="' + td + '"><div style="font-weight:700;text-align:center;margin-bottom:4px;">PEMERIKSAAN PSIKIATRIS</div>' +
     'Alur Pembicaraan : ' + chk('Koheren') + chk('Inkoheren') + '<br/>Waham : ' + chk('Ada') + chk('Tidak Ada') + '<br/>Halusinasi : ' + chk('Ada') + chk('Tidak Ada') + '<br/>Lainnya : ................................................' +
-    '<div style="text-align:center;margin-top:8px;"><div>' + esc(s.kota || 'Ciamis') + ', ' + formatDateID(r.tanggal_registrasi) + '</div><div>Dokter Pemeriksa,</div><div style="height:40px;"></div><div><b>' + esc(s.dokter_nama || 'dr. Irfan Aktori Abdillah') + '</b></div><div style="font-size:11px;color:#475569;">' + esc(s.dokter_sip || '') + '</div></div></td></tr></table>' +
+    '<div style="text-align:center;margin-top:8px;"><div>' + esc(s.kota || 'Ciamis') + ', ' + formatDateID(r.tanggal_registrasi) + '</div><div>Pemeriksa,</div><div style="height:40px;"></div><div>( ........................ )</div></div></td></tr></table>' +
     '</div>';
   return html;
 }
