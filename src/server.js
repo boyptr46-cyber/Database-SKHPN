@@ -2219,144 +2219,62 @@ app.get('/api/pdf/:docType/:id', (req, res) => {
     y = doc.y;
     drawDoctorSign(r.tanggal_terbit || r.tanggal_registrasi, true);
   } else if (docType === 'skhpn-form') {
-    doc.font('Helvetica-Bold').fontSize(9).fillColor(SLATE)
-      .text(`NO : ${r.no_urut || '-'}  |  NO. REG : ${r.nomor_registrasi || '-'}`, innerX, y - 10, { width: innerW, align: 'right' });
-    y += 4;
-    drawTitle('FORMULIR\nSURAT KETERANGAN HASIL PEMERIKSAAN NARKOTIKA', '');
-
-    doc.font('Helvetica-Bold').fontSize(9.5).fillColor(NAVY).text('IDENTITAS DIRI', innerX, y);
-    y += 14;
-    doc.font('Times-Roman').fontSize(10.5).fillColor('#0F172A').text('Saya yang bertanda tangan di bawah ini :', innerX, y);
-    y = doc.y + 8;
-    drawIdentityCard([
-      ['Nama', r.nama, true],
-      ['Jenis Kelamin', r.jenis_kelamin, false],
-      ['Tempat, Tgl Lahir', r.tempat_tanggal_lahir, false],
-      ['Alamat', r.alamat, false],
-      ['Pekerjaan', r.pekerjaan, false],
-      ['Nomor Telepon', r.no_ponsel, false],
-      ['Email', r.email, false],
-      ['Keperluan', r.keperluan, false],
-    ]);
-    doc.font('Times-Roman').fontSize(10.5).fillColor('#0F172A').text(
-      'Dengan ini menyatakan bersedia diambil urine untuk keperluan pemeriksaan terhadap Zat Psikoaktif (Narkotika, Psikotropika dan Zat Adiktif Lainnya) dan bersedia memberikan keterangan yang diperlukan sesuai dengan nomor yang tertera pada pot urine dan formulir urine ini.',
-      innerX, y, { width: innerW, align: 'justify' }
-    );
-    const fy = Math.max(doc.y + 20, H - framePad - 172);
-    doc.font('Times-Bold').fontSize(10).fillColor(NAVY).text('Petugas Pemeriksa :', innerX, fy);
-    doc.font('Times-Roman').fontSize(9.8).fillColor(SLATE)
-      .text('1. Nama                        : ___________________________', innerX, fy + 16)
-      .text('   No. Identitas (KTP/SIM) : ___________________________', innerX, fy + 32)
-      .text('2. Nama                        : ___________________________', innerX, fy + 52)
-      .text('   No. Identitas (KTP/SIM) : ___________________________', innerX, fy + 68);
-
-    const sx = innerX + innerW - 210;
-    doc.font('Times-Roman').fontSize(10.5).fillColor('#0F172A')
-      .text(`${s.kota || 'Ciamis'}, ${formatTanggalLengkapID(r.tanggal_registrasi)}`, sx, fy, { width: 210, align: 'center' })
-      .text('Yang Menyatakan,', sx, fy + 15, { width: 210, align: 'center' });
-    doc.font('Times-Bold').fontSize(10.5).fillColor(NAVY)
-      .text(r.nama, sx, fy + 74, { width: 210, align: 'center', underline: true });
-    drawBottomFooter();
-
-    // HALAMAN 2: ANAMNESA, PEMERIKSAAN FISIK & PEMERIKSAAN PSIKIATRIS (sesuai FORMULIR_terbaru.docx)
-    doc.addPage({ size: pageSize, margin: 0 });
-    doc.lineWidth(1.2).strokeColor(NAVY).rect(framePad, framePad, W - framePad * 2, H - framePad * 2).stroke();
-    doc.lineWidth(0.4).strokeColor('#B48A3E').rect(framePad + 4, framePad + 4, W - (framePad + 4) * 2, H - (framePad + 4) * 2).stroke();
-
-    let y2 = framePad + 22;
-    const secHdr = (title) => {
-      doc.roundedRect(innerX, y2, innerW, 20, 3).fill(NAVY);
-      doc.font('Helvetica-Bold').fontSize(9.2).fillColor('#FFFFFF').text(title, innerX + 8, y2 + 5, { width: innerW - 16 });
-      y2 += 26;
-    };
-
-    // 1. ANAMNESA
-    secHdr('ANAMNESA');
-    doc.font('Times-Bold').fontSize(9.8).fillColor('#0F172A')
-      .text('1. Pernahkah Anda berobat ke dokter dalam 1 minggu terakhir ini? (Lingkari salah satu)', innerX, y2, { width: innerW });
-    y2 += 15;
-    doc.font('Times-Roman').fontSize(9.5).fillColor('#0F172A')
-      .text('   [  ] Pernah       [  ] Tidak Pernah', innerX, y2);
-    y2 += 14;
-    doc.text('   Terakhir berobat tanggal : _________________________    Bukti Resep :  Ada / Tidak Ada', innerX, y2);
-    y2 += 14;
-    doc.text('   Diagnosa penyakit           : _________________________________________________________', innerX, y2);
-    y2 += 14;
-    doc.text('   Obat yang diberikan        : 1. ___________________  2. ___________________  3. ___________________', innerX, y2);
-    y2 += 18;
-
-    doc.font('Times-Bold').fontSize(9.8).fillColor('#0F172A')
-      .text('2. Pernahkah Anda mencoba salah satu jenis narkoba?   Pernah / Tidak Pernah', innerX, y2, { width: innerW });
-    y2 += 14;
-    doc.font('Times-Roman').fontSize(9.3).fillColor(SLATE)
-      .text('   Jika pernah, lingkari jenis Narkoba di bawah ini:', innerX, y2);
-    y2 += 13;
-    doc.font('Times-Roman').fontSize(9.3).fillColor('#0F172A')
-      .text('   a. Heroin / Putau             b. Ganja / Cimeng             c. Kokain                    d. Ecstacy / Inex', innerX, y2);
-    y2 += 13;
-    doc.text('   e. Sabu / Methamfetamin   f. Obat penenang (BK, dll)   g. Alkohol                   h. Lain-lain: ____________', innerX, y2);
-    y2 += 14;
-    doc.text('   Kapan terakhir kali Anda menggunakannya? : ___________________________________________', innerX, y2);
-    y2 += 16;
-
-    doc.font('Times-Bold').fontSize(9.8).fillColor('#0F172A')
-      .text('3. Pernahkah Anda berobat masalah Narkoba?   Pernah / Tidak Pernah', innerX, y2, { width: innerW });
-    y2 += 14;
-    doc.font('Times-Roman').fontSize(9.5).fillColor('#0F172A')
-      .text('   Jika pernah, kapan terakhir kali Anda berobat untuk masalah Narkoba? : _____________________', innerX, y2);
-    y2 += 22;
-
-    // 2. PEMERIKSAAN FISIK
-    secHdr('PEMERIKSAAN FISIK (Diisi Oleh Dokter)');
-    doc.font('Times-Bold').fontSize(9.5).fillColor(NAVY).text('Tanda-Tanda Vital', innerX, y2);
-    y2 += 14;
-    doc.font('Times-Roman').fontSize(9.5).fillColor('#0F172A')
-      .text('   TD : __________ mmHg    Nadi (P) : ________ x/mnt    Respirasi (R) : ________ x/mnt    Suhu (S) : ______ °C', innerX, y2);
-    y2 += 14;
-    doc.text('   BB : __________ kg          TB : __________ cm', innerX, y2);
-    y2 += 18;
-
-    const physRows = [
-      ['Keadaan Umum', 'Penampilan :  ( ) Rapi   ( ) Tidak Rapi    |    Cara Berjalan :  ( ) Biasa   ( ) Sempoyongan'],
-      ['', 'Cara Bicara :  ( ) Biasa   ( ) Pelo / Cadel'],
-      ['Mata', 'Konjunctiva :  ( ) Normal   ( ) Anemis   ( ) Hiperemis    |    Sklera :  ( ) Normal   ( ) Ikterik'],
-      ['', 'Pupil :  ( ) Normal   ( ) Miosis   ( ) Midriasis'],
-      ['Ekstremitas', 'Needle Track :  ( ) Ada   ( ) Tidak Ada    |    Tremor :  ( ) Ada   ( ) Tidak Ada'],
-    ];
-    for (const [lbl, val] of physRows) {
-      if (lbl) doc.font('Times-Bold').fontSize(9.5).fillColor(NAVY).text(lbl, innerX, y2, { width: 95 });
-      doc.font('Times-Roman').fontSize(9.4).fillColor('#0F172A').text(val, innerX + 98, y2, { width: innerW - 98 });
-      y2 += 15;
-    }
-    y2 += 10;
-
-    // 3. PEMERIKSAAN PSIKIATRIS
-    secHdr('PEMERIKSAAN PSIKIATRIS (Diisi Oleh Dokter)');
-    const psikRows = [
-      ['Alur Pembicaraan', ':  ( ) Normal      ( ) Tidak Normal'],
-      ['Waham', ':  ( ) Ada          ( ) Tidak Ada'],
-      ['Halusinasi', ':  ( ) Ada          ( ) Tidak Ada    —  ( ) Akustik   ( ) Visual   ( ) Lain-lain: ________________'],
-    ];
-    for (const [lbl, val] of psikRows) {
-      doc.font('Times-Bold').fontSize(9.5).fillColor('#0F172A').text(lbl, innerX, y2, { width: 110 });
-      doc.font('Times-Roman').fontSize(9.5).fillColor('#0F172A').text(val, innerX + 112, y2, { width: innerW - 112 });
-      y2 += 16;
-    }
-
-    // Tanda Tangan Dokter Pemeriksa di Halaman 2
-    const signY2 = Math.max(y2 + 24, H - framePad - 135);
-    const sx2 = innerX + innerW - 225;
-    doc.font('Times-Roman').fontSize(10.5).fillColor('#0F172A')
-      .text(`${s.kota || 'Ciamis'}, ${formatTanggalLengkapID(r.tanggal_registrasi)}`, sx2, signY2, { width: 225, align: 'center', lineBreak: false })
-      .text(`${s.dokter_jabatan || 'Dokter Pemeriksa'},`, sx2, signY2 + 15, { width: 225, align: 'center', lineBreak: false });
-    doc.font('Times-Bold').fontSize(10.5).fillColor(NAVY)
-      .text(s.dokter_nama || 'dr. Irfan Aktori Abdillah', sx2, signY2 + 68, { width: 225, align: 'center', underline: true, lineBreak: false });
-    if (s.dokter_sip) {
-      doc.font('Helvetica').fontSize(8).fillColor(SLATE)
-        .text(s.dokter_sip, sx2, signY2 + 83, { width: 225, align: 'center', lineBreak: false });
-    }
+    // Formulir Registrasi SKHPN v9 - 1 lembar A4
+    const kotaForm = s.kota || 'Ciamis';
+    const tglForm = formatTanggalLengkapID(r.tanggal_registrasi);
+    const isL = /^l/i.test(String(r.jenis_kelamin || 'Laki-laki'));
+    let yy = y - 6;
+    const sec = (t) => { doc.roundedRect(innerX, yy, innerW, 16, 3).fill(NAVY); doc.font('Helvetica-Bold').fontSize(9.2).fillColor('#FFFFFF').text(t, innerX + 8, yy + 4, { width: innerW - 16 }); yy += 20; };
+    const row = (t, h) => { doc.font('Times-Roman').fontSize(9.5).fillColor('#0F172A').text(t, innerX, yy, { width: innerW }); yy += h || 13; };
+    const two = (a, b) => { doc.font('Times-Roman').fontSize(9.5).fillColor('#0F172A').text(a, innerX, yy, { width: innerW * 0.57 }); doc.text(b, innerX + innerW * 0.6, yy, { width: innerW * 0.4 }); yy += 13; };
+    doc.font('Helvetica-Bold').fontSize(9).fillColor(SLATE).text('NO : ' + (r.no_urut || '-') + '  |  NO. REG : ' + (r.nomor_registrasi || '-'), innerX, yy, { width: innerW, align: 'right' }); yy += 13;
+    doc.font('Times-Bold').fontSize(13).fillColor(NAVY).text('FORMULIR', innerX, yy, { width: innerW, align: 'center' }); yy += 16;
+    doc.fontSize(12).text('SURAT KETERANGAN HASIL PEMERIKSAAN NARKOTIKA', innerX, yy, { width: innerW, align: 'center' }); yy += 20;
+    sec('I. IDENTITAS DIRI & PERNYATAAN KESEDIAAN');
+    two('Nama : ' + (r.nama || '-'), 'Jenis Kelamin : [' + (isL ? 'v' : ' ') + '] L   [' + (!isL ? 'v' : ' ') + '] P');
+    two('Tempat, Tanggal Lahir : ' + (r.tempat_tanggal_lahir || '-'), 'Pekerjaan : ' + (r.pekerjaan || '-'));
+    row('Alamat : ' + (r.alamat || '-'), r.alamat && r.alamat.length > 95 ? 26 : 13);
+    two('No. Telepon : ' + (r.no_ponsel || '-'), 'Email : ' + (r.email || '-'));
+    row('Keperluan : ' + (r.keperluan || '-'), r.keperluan && r.keperluan.length > 95 ? 26 : 13);
+    yy += 2;
+    doc.font('Times-Roman').fontSize(9.5).fillColor('#0F172A').text('Dengan ini saya menyatakan bersedia diambil urine saya untuk dilakukan pemeriksaan terhadap Zat Psikoaktif (Narkotika, Psikotropika dan Zat Adiktif Lainnya) dan bersedia memberikan keterangan yang diperlukan dengan sebenar-benarnya.', innerX, yy, { width: innerW, align: 'justify' }); yy += 40;
+    const bandY = yy;
+    const rightX = innerX + innerW * 0.62;
+    doc.font('Times-Bold').fontSize(9.5).fillColor(NAVY).text('PETUGAS PEMERIKSA', innerX, yy); yy += 13;
+    row('1. Nama : ........................................', 12);
+    row('    No. Identitas : ................................', 12);
+    row('2. Nama : ........................................', 12);
+    row('    No. Identitas : ................................', 12);
+    doc.font('Times-Roman').fontSize(9.5).fillColor('#0F172A').text(kotaForm + ', ' + tglForm, rightX, bandY, { width: innerW * 0.38, align: 'center' });
+    doc.text('Yang menyatakan,', rightX, bandY + 13, { width: innerW * 0.38, align: 'center' });
+    doc.font('Times-Bold').fillColor(NAVY).text('( ' + (r.nama || '................................') + ' )', rightX, bandY + 48, { width: innerW * 0.38, align: 'center' });
+    yy += 6;
+    sec('II. ANAMNESA');
+    row('1. Apakah Saudara pernah berobat ke dokter dalam 1 minggu terakhir ini?   [ ] Pernah   [ ] Tidak Pernah');
+    row('    Terakhir berobat tanggal : ........................   Bukti resep : [ ] Ada   [ ] Tidak Ada');
+    row('    Diagnosa penyakit : ........................................................................................................');
+    row('    Obat yang diberikan : 1. ........................  2. ........................  3. ........................');
+    row('2. Apakah Saudara pernah menggunakan narkoba?   [ ] Pernah   [ ] Tidak Pernah');
+    row('    Jenis narkoba : [ ] a. Ganja   [ ] b. Shabu   [ ] c. Ekstasi   [ ] d. Heroin');
+    row('                          [ ] e. Kokain   [ ] f. Morfin   [ ] g. Benzodiazepin   [ ] h. Lainnya : ................');
+    row('    Terakhir kali menggunakan : ........................................................................');
+    row('3. Apakah Saudara pernah menjalani rehabilitasi narkoba?   [ ] Pernah   [ ] Tidak Pernah');
+    row('    Terakhir berobat / rehabilitasi : ................................................................');
+    yy += 4;
+    sec('III. PEMERIKSAAN FISIK & PSIKIATRIS');
+    row('Tanda Vital :  TD : ......../........ mmHg    N/P : ........ x/mnt    R : ........ x/mnt    S : ........ C');
+    row('                      BB : ........ kg    TB : ........ cm');
+    row('Keadaan Umum : [ ] Baik   [ ] Sedang   [ ] Buruk       Kesadaran : [ ] Compos Mentis   [ ] Lainnya : ................');
+    row('Mata : Pupil [ ] Isokor   [ ] Anisokor       Konjungtiva [ ] Anemis   [ ] Tidak Anemis');
+    row('Ekstremitas : [ ] Tremor   [ ] Tidak Tremor       Lainnya : ................................................................');
+    row('Psikiatris : Alur Pikir [ ] Koheren   [ ] Inkoheren       Waham [ ] Ada   [ ] Tidak Ada');
+    row('                   Halusinasi [ ] Ada   [ ] Tidak Ada       Lainnya : ................................................');
+    yy += 8;
+    doc.font('Times-Roman').fontSize(9.5).fillColor('#0F172A').text(kotaForm + ', ' + tglForm, rightX, yy, { width: innerW * 0.38, align: 'center' }); yy += 13;
+    doc.text('Dokter Pemeriksa,', rightX, yy, { width: innerW * 0.38, align: 'center' }); yy += 42;
+    doc.font('Times-Bold').fillColor(NAVY).text(s.dokter_nama || r.dokter_nama || '( ........................................ )', rightX, yy, { width: innerW * 0.38, align: 'center' }); yy += 13;
+    if (s.dokter_sip) doc.font('Times-Roman').fontSize(9).fillColor(SLATE).text('SIP. ' + s.dokter_sip, rightX, yy, { width: innerW * 0.38, align: 'center' });
   }
-
   drawBottomFooter();
   doc.end();
 });
