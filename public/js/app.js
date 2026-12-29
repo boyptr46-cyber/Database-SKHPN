@@ -1538,44 +1538,51 @@ function showPrintModal(title, html, pdfUrl = '') {
 
 // 1. Formulir Registrasi SKHPN (matching CETAK REGISTRASI)
 function buildFormulirSkhpnV9Html(r) {
-  // Formulir Registrasi SKHPN v9 - 1 lembar A4/F4
+  // Formulir Registrasi SKHPN v9 - 1 lembar A4/F4, tipografi rapi & seragam
   const s = state.settings;
   const isL = /^l/i.test(String(r.jenis_kelamin || ''));
   const isP = /^p/i.test(String(r.jenis_kelamin || ''));
   const cb = (on) => (on ? '☑' : '☐');
-  const sec = (t) => '<div style="background:#0b2545;color:#fff;font-weight:700;font-family:Inter,sans-serif;font-size:11px;padding:3px 8px;margin:8px 0 5px;border-radius:3px;">' + t + '</div>';
+  const sec = (t) => '<div style="background:#0b2545;color:#fff;font-weight:700;font-family:Inter,sans-serif;font-size:11.5px;letter-spacing:.4px;padding:5px 9px;margin:11px 0 7px;border-radius:3px;">' + t + '</div>';
+  const line = (html) => '<div style="margin-bottom:3px;">' + html + '</div>';
+  const sub = (html) => '<div style="margin-bottom:3px;padding-left:20px;">' + html + '</div>';
+  const row = (label, val) => '<div style="display:flex;gap:6px;margin-bottom:3px;"><span style="width:178px;flex:none;">' + label + '</span><span style="flex:none;">:</span><span style="flex:1;">' + val + '</span></div>';
+  const chk = (label) => '<span style="display:inline-block;margin-right:16px;white-space:nowrap;">☐ ' + label + '</span>';
   const html = buildKopSurat() +
-    '<div style="font-size:12px;line-height:1.4;">' +
-    '<div style="text-align:right;font-family:Inter,sans-serif;font-size:11px;color:#475569;">NO : ' + esc(r.no_urut || '-') + ' &nbsp;|&nbsp; NO. REG : ' + esc(r.nomor_registrasi || '-') + '</div>' +
+    '<div style="font-size:12.5px;line-height:1.55;">' +
+    '<div style="text-align:right;font-family:Inter,sans-serif;font-size:11px;color:#475569;margin-bottom:2px;">NO : ' + esc(r.no_urut || '-') + ' &nbsp;|&nbsp; NO. REG : ' + esc(r.nomor_registrasi || '-') + '</div>' +
     '<div class="doc-heading" style="margin-top:4px;"><h2>FORMULIR<br/>SURAT KETERANGAN HASIL PEMERIKSAAN NARKOTIKA</h2><div class="doc-heading-bar"></div></div>' +
     sec('I. IDENTITAS DIRI &amp; PERNYATAAN KESEDIAAN') +
-    '<div style="display:flex;gap:16px;"><div style="flex:1.4;">Nama : <b>' + esc(r.nama || '-') + '</b></div><div style="flex:1;">Jenis Kelamin : ' + cb(isL) + ' L &nbsp; ' + cb(isP) + ' P</div></div>' +
-    '<div style="display:flex;gap:16px;"><div style="flex:1.4;">Tempat, Tanggal Lahir : ' + esc(r.tempat_tanggal_lahir || '-') + '</div><div style="flex:1;">Pekerjaan : ' + esc(r.pekerjaan || '-') + '</div></div>' +
-    '<div>Alamat : ' + esc(r.alamat || '-') + '</div>' +
-    '<div style="display:flex;gap:16px;"><div style="flex:1.4;">No. Telepon : ' + esc(r.no_ponsel || '-') + '</div><div style="flex:1;">Email : ' + esc(r.email || '-') + '</div></div>' +
-    '<div>Keperluan : ' + esc(r.keperluan || '-') + '</div>' +
-    '<p style="text-align:justify;margin:6px 0;">Dengan ini saya menyatakan bersedia diambil urine saya untuk dilakukan pemeriksaan terhadap Zat Psikoaktif (Narkotika, Psikotropika dan Zat Adiktif Lainnya) dan bersedia memberikan keterangan yang diperlukan dengan sebenar-benarnya.</p>' +
-    '<div style="display:flex;gap:16px;"><div style="flex:1.2;"><b style="color:#0b2545;">PETUGAS PEMERIKSA</b><div>1. Nama : ........................................</div><div>&nbsp;&nbsp;&nbsp;No. Identitas : ................................</div><div>2. Nama : ........................................</div><div>&nbsp;&nbsp;&nbsp;No. Identitas : ................................</div></div>' +
-    '<div style="flex:1;text-align:center;"><div>' + esc(s.kota || 'Ciamis') + ', ' + formatDateID(r.tanggal_registrasi) + '</div><div>Yang menyatakan,</div><div style="height:38px;"></div><div><b>( ' + esc(r.nama || '................................') + ' )</b></div></div></div>' +
+    row('Nama', '<b>' + esc(r.nama || '-') + '</b>') +
+    row('Jenis Kelamin', '<span style="display:inline-block;margin-right:16px;">' + cb(isL) + ' Laki-laki</span><span style="display:inline-block;">' + cb(isP) + ' Perempuan</span>') +
+    row('Tempat, Tanggal Lahir', esc(r.tempat_tanggal_lahir || '-')) +
+    row('Pekerjaan', esc(r.pekerjaan || '-')) +
+    row('Alamat', esc(r.alamat || '-')) +
+    row('No. Telepon', esc(r.no_ponsel || '-')) +
+    row('Email', esc(r.email || '-')) +
+    row('Keperluan', esc(r.keperluan || '-')) +
+    '<p style="text-align:justify;margin:7px 0;">Dengan ini saya menyatakan bersedia diambil urine saya untuk dilakukan pemeriksaan terhadap Zat Psikoaktif (Narkotika, Psikotropika dan Zat Adiktif Lainnya) dan bersedia memberikan keterangan yang diperlukan dengan sebenar-benarnya.</p>' +
+    '<div style="display:flex;gap:20px;margin-top:4px;"><div style="flex:1.2;"><div style="font-weight:700;color:#0b2545;margin-bottom:3px;">PETUGAS PEMERIKSA</div>' + line('1. Nama : ........................................') + line('&nbsp;&nbsp;&nbsp;No. Identitas : ................................') + line('2. Nama : ........................................') + line('&nbsp;&nbsp;&nbsp;No. Identitas : ................................') + '</div>' +
+    '<div style="flex:1;text-align:center;"><div>' + esc(s.kota || 'Ciamis') + ', ' + formatDateID(r.tanggal_registrasi) + '</div><div>Yang menyatakan,</div><div style="height:40px;"></div><div><b>( ' + esc(r.nama || '................................') + ' )</b></div></div></div>' +
     sec('II. ANAMNESA') +
-    '<div>1. Apakah Saudara pernah berobat ke dokter dalam 1 minggu terakhir ini? &nbsp; ☐ Pernah &nbsp; ☐ Tidak Pernah</div>' +
-    '<div>&nbsp;&nbsp;&nbsp;Terakhir berobat tanggal : ........................ &nbsp; Bukti resep : ☐ Ada &nbsp; ☐ Tidak Ada</div>' +
-    '<div>&nbsp;&nbsp;&nbsp;Diagnosa penyakit : ........................................................................................................</div>' +
-    '<div>&nbsp;&nbsp;&nbsp;Obat yang diberikan : 1. ........................ &nbsp; 2. ........................ &nbsp; 3. ........................</div>' +
-    '<div>2. Apakah Saudara pernah menggunakan narkoba? &nbsp; ☐ Pernah &nbsp; ☐ Tidak Pernah</div>' +
-    '<div>&nbsp;&nbsp;&nbsp;Jenis narkoba : ☐ a. Ganja &nbsp; ☐ b. Shabu &nbsp; ☐ c. Ekstasi &nbsp; ☐ d. Heroin</div>' +
-    '<div>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;☐ e. Kokain &nbsp; ☐ f. Morfin &nbsp; ☐ g. Benzodiazepin &nbsp; ☐ h. Lainnya : ................</div>' +
-    '<div>&nbsp;&nbsp;&nbsp;Terakhir kali menggunakan : ........................................................................</div>' +
-    '<div>3. Apakah Saudara pernah menjalani rehabilitasi narkoba? &nbsp; ☐ Pernah &nbsp; ☐ Tidak Pernah</div>' +
-    '<div>&nbsp;&nbsp;&nbsp;Terakhir berobat / rehabilitasi : ................................................................</div>' +
+    line('1. Apakah Saudara pernah berobat ke dokter dalam 1 minggu terakhir ini? &nbsp; ' + chk('Pernah') + chk('Tidak Pernah')) +
+    sub('Terakhir berobat tanggal : ........................ &nbsp;&nbsp; Bukti resep : ' + chk('Ada') + chk('Tidak Ada')) +
+    sub('Diagnosa penyakit : ........................................................................................................') +
+    sub('Obat yang diberikan : &nbsp; 1. ........................ &nbsp;&nbsp; 2. ........................ &nbsp;&nbsp; 3. ........................') +
+    line('2. Apakah Saudara pernah menggunakan narkoba? &nbsp; ' + chk('Pernah') + chk('Tidak Pernah')) +
+    sub('Jenis narkoba : &nbsp; ' + chk('a. Ganja') + chk('b. Shabu') + chk('c. Ekstasi') + chk('d. Heroin')) +
+    sub('<span style="display:inline-block;width:102px;"></span>' + chk('e. Kokain') + chk('f. Morfin') + chk('g. Benzodiazepin') + chk('h. Lainnya : ................')) +
+    sub('Terakhir kali menggunakan : ........................................................................') +
+    line('3. Apakah Saudara pernah menjalani rehabilitasi narkoba? &nbsp; ' + chk('Pernah') + chk('Tidak Pernah')) +
+    sub('Terakhir berobat / rehabilitasi : ................................................................') +
     sec('III. PEMERIKSAAN FISIK &amp; PSIKIATRIS') +
-    '<div>Tanda Vital : &nbsp; TD : ......../........ mmHg &nbsp;&nbsp; N/P : ........ x/mnt &nbsp;&nbsp; R : ........ x/mnt &nbsp;&nbsp; S : ........ °C &nbsp;&nbsp; BB : ........ kg &nbsp;&nbsp; TB : ........ cm</div>' +
-    '<div>Keadaan Umum : ☐ Baik &nbsp; ☐ Sedang &nbsp; ☐ Buruk &nbsp;&nbsp;&nbsp; Kesadaran : ☐ Compos Mentis &nbsp; ☐ Lainnya : ................</div>' +
-    '<div>Mata : Pupil ☐ Isokor &nbsp; ☐ Anisokor &nbsp;&nbsp;&nbsp; Konjungtiva ☐ Anemis &nbsp; ☐ Tidak Anemis</div>' +
-    '<div>Ekstremitas : ☐ Tremor &nbsp; ☐ Tidak Tremor &nbsp;&nbsp;&nbsp; Lainnya : ................................................................</div>' +
-    '<div>Psikiatris : Alur Pikir ☐ Koheren &nbsp; ☐ Inkoheren &nbsp;&nbsp;&nbsp; Waham ☐ Ada &nbsp; ☐ Tidak Ada</div>' +
-    '<div>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Halusinasi ☐ Ada &nbsp; ☐ Tidak Ada &nbsp;&nbsp;&nbsp; Lainnya : ................................................</div>' +
-    '<div style="display:flex;justify-content:flex-end;margin-top:8px;"><div style="width:42%;text-align:center;"><div>' + esc(s.kota || 'Ciamis') + ', ' + formatDateID(r.tanggal_registrasi) + '</div><div>Dokter Pemeriksa,</div><div style="height:42px;"></div><div><b>' + esc(s.dokter_nama || 'dr. Irfan Aktori Abdillah') + '</b></div><div style="font-size:11px;color:#475569;">' + esc(s.dokter_sip || '') + '</div></div></div>' +
+    row('Tanda Vital', '<span style="display:inline-block;margin-right:14px;">TD : ......../........ mmHg</span><span style="display:inline-block;margin-right:14px;">N/P : ........ x/mnt</span><span style="display:inline-block;margin-right:14px;">R : ........ x/mnt</span><span style="display:inline-block;margin-right:14px;">S : ........ °C</span><span style="display:inline-block;margin-right:14px;">BB : ........ kg</span><span style="display:inline-block;">TB : ........ cm</span>') +
+    row('Keadaan Umum', chk('Baik') + chk('Sedang') + chk('Buruk') + '<span style="display:inline-block;margin-left:10px;">Kesadaran : ' + chk('Compos Mentis') + chk('Lainnya : ................') + '</span>') +
+    row('Mata', '<span style="display:inline-block;margin-right:10px;">Pupil : ' + chk('Isokor') + chk('Anisokor') + '</span><span style="display:inline-block;">Konjungtiva : ' + chk('Anemis') + chk('Tidak Anemis') + '</span>') +
+    row('Ekstremitas', chk('Tremor') + chk('Tidak Tremor') + '<span style="display:inline-block;">Lainnya : ................................................................</span>') +
+    row('Psikiatris', '<span style="display:inline-block;margin-right:10px;">Alur Pikir : ' + chk('Koheren') + chk('Inkoheren') + '</span><span style="display:inline-block;">Waham : ' + chk('Ada') + chk('Tidak Ada') + '</span>') +
+    row('', '<span style="display:inline-block;margin-right:10px;">Halusinasi : ' + chk('Ada') + chk('Tidak Ada') + '</span><span style="display:inline-block;">Lainnya : ................................................</span>') +
+    '<div style="display:flex;justify-content:flex-end;margin-top:10px;"><div style="width:42%;text-align:center;"><div>' + esc(s.kota || 'Ciamis') + ', ' + formatDateID(r.tanggal_registrasi) + '</div><div>Dokter Pemeriksa,</div><div style="height:44px;"></div><div><b>' + esc(s.dokter_nama || 'dr. Irfan Aktori Abdillah') + '</b></div><div style="font-size:11px;color:#475569;">' + esc(s.dokter_sip || '') + '</div></div></div>' +
     '</div>';
   return html;
 }
@@ -1991,6 +1998,8 @@ window.cetakRegistrasiAwal = (id) => {
   // Pilihan kertas A4/F4 ada di header modal pratinjau (toggle Kertas);
   // tombol Print dan Simpan PDF mengikuti ukuran yang dipilih.
   showPrintModal('Formulir Registrasi Awal — ' + item.nama, buildFormulirSkhpnV9Html(r), '');
+  // Khusus Registrasi Awal: tanpa footer biru dokumen resmi
+  document.querySelector('#print-content-area .paper-bottom-footer')?.remove();
   const pdfBtn = document.getElementById('btn-download-doc-pdf');
   if (pdfBtn) {
     pdfBtn.style.display = 'inline-flex';
