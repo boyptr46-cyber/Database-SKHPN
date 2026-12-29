@@ -31,6 +31,11 @@
         </button>
 
         <div class="nav-section-label">Layanan &amp; Surat</div>
+        <button class="nav-item" data-view="registrasi" id="nav-registrasi">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+          <span>Registrasi Awal</span>
+          <span class="nav-badge" id="badge-registrasi">0</span>
+        </button>
         <button class="nav-item" data-view="skhpn" id="nav-skhpn">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><path d="m9 15 2 2 4-4"/></svg>
           <span>Database SKHPN</span>
@@ -235,7 +240,72 @@
           </div>
         </section>
 
-        <!-- VIEW: SKHPN -->
+        <!-- VIEW: REGISTRASI AWAL -->
+      <section class="view-panel" id="view-registrasi">
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">Form Registrasi Awal</h2>
+          </div>
+          <div class="card-body">
+            <form id="form-registrasi-awal">
+              <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;">
+                <div class="form-group">
+                  <label class="form-label" for="reg-nama">Nama Pemohon</label>
+                  <input type="text" class="input" id="reg-nama" name="nama" placeholder="Nama lengkap pemohon" required>
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="reg-nik">NIK</label>
+                  <input type="text" class="input" id="reg-nik" name="nik" placeholder="16 digit NIK" inputmode="numeric" maxlength="16" pattern="[0-9]{16}" required>
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="reg-no-hp">No. HP</label>
+                  <input type="tel" class="input" id="reg-no-hp" name="no_hp" placeholder="08xxxxxxxxxx" required>
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="reg-kategori">Kategori Keperluan</label>
+                  <select class="select" id="reg-kategori" name="kategori_keperluan" required>
+                    <option value="">Pilih Kategori</option>
+                    <option>Pekerjaan</option>
+                    <option>Pendidikan</option>
+                    <option>Kedinasan (ASN/TNI/Polri)</option>
+                    <option>Kebijakan Perusahaan</option>
+                    <option>Lain - Lain</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="reg-tanggal">Tanggal Registrasi</label>
+                  <input type="date" class="input" id="reg-tanggal" name="tanggal_registrasi" required>
+                </div>
+              </div>
+              <div style="display:flex;justify-content:flex-end;margin-top:16px;">
+                <button type="submit" class="btn btn-primary">Simpan Registrasi</button>
+              </div>
+            </form>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">Daftar Registrasi Awal</h2>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Tanggal Registrasi</th>
+                  <th>Nama Pemohon</th>
+                  <th>NIK</th>
+                  <th>No. HP</th>
+                  <th>Kategori Keperluan</th>
+                  <th>Aksi</th>
+                </tr>
+              </thead>
+              <tbody id="registrasi-awal-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW: SKHPN -->
         <section class="view-panel" id="view-skhpn">
           <div class="segment-tabs" id="skhpn-jenis-tabs" role="tablist" aria-label="Jenis SKHPN">
             <button class="segment-tab active" data-skhpn-jenis="">
