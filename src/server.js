@@ -1939,6 +1939,21 @@ app.get('/api/pdf/:docType/:id', (req, res) => {
   } else if (docType === 'surat-sakit') {
     r = db.prepare('SELECT * FROM surat_sakit WHERE id = ?').get(id);
     if (r) filename = `Surat_Sakit_${sanitizeFileSegment(r.nama)}_${paper}.pdf`;
+  } else if (docType === 'registrasi-awal') {
+    // Data Registrasi Awal dari localStorage browser, dikirim via query string.
+    r = {
+      nama: req.query.nama || '-',
+      nik: req.query.nik || '-',
+      no_ponsel: req.query.no_hp || '-',
+      keperluan: req.query.kategori || '-',
+      tanggal_registrasi: req.query.tanggal || '',
+      jenis_kelamin: '',
+      tempat_tanggal_lahir: '-',
+      pekerjaan: '-',
+      alamat: '-',
+      email: '-',
+    };
+    filename = sanitizeFileSegment(String(r.nama).trim().replace(/\s+/g, '_')) + '_Registrasi-Awal_(' + paper + ').pdf';
   } else if (docType === 'skhpn-form' || docType === 'skhpn-cert') {
     r = db.prepare('SELECT * FROM skhpn WHERE id = ?').get(id);
     if (r) filename = `${docType === 'skhpn-form' ? 'Formulir_SKHPN' : 'SKHPN'}_${sanitizeFileSegment(r.nama)}_${paper}.pdf`;
@@ -2218,20 +2233,23 @@ app.get('/api/pdf/:docType/:id', (req, res) => {
     doc.font('Times-Roman').fontSize(10.5).fillColor(SLATE).text('Demikian Surat Keterangan Hasil Pemeriksaan Narkotika ini dibuat dengan sebenarnya untuk dapat dipergunakan sebagaimana mestinya.', innerX, doc.y + 10, { width: innerW });
     y = doc.y;
     drawDoctorSign(r.tanggal_terbit || r.tanggal_registrasi, true);
-  } else if (docType === 'skhpn-form') {
+  } else if (docType === 'skhpn-form' || docType === 'registrasi-awal') {
     // Formulir Registrasi SKHPN v9 - 1 lembar A4
     const kotaForm = s.kota || 'Ciamis';
     const tglForm = formatTanggalLengkapID(r.tanggal_registrasi);
-    const isL = /^l/i.test(String(r.jenis_kelamin || 'Laki-laki'));
+    const isL = /^l/i.test(String(r.jenis_kelamin || ''));
+    const isP = /^p/i.test(String(r.jenis_kelamin || ''));
     let yy = y - 6;
     const sec = (t) => { doc.roundedRect(innerX, yy, innerW, 16, 3).fill(NAVY); doc.font('Helvetica-Bold').fontSize(9.2).fillColor('#FFFFFF').text(t, innerX + 8, yy + 4, { width: innerW - 16 }); yy += 20; };
     const row = (t, h) => { doc.font('Times-Roman').fontSize(9.5).fillColor('#0F172A').text(t, innerX, yy, { width: innerW }); yy += h || 13; };
     const two = (a, b) => { doc.font('Times-Roman').fontSize(9.5).fillColor('#0F172A').text(a, innerX, yy, { width: innerW * 0.57 }); doc.text(b, innerX + innerW * 0.6, yy, { width: innerW * 0.4 }); yy += 13; };
-    doc.font('Helvetica-Bold').fontSize(9).fillColor(SLATE).text('NO : ' + (r.no_urut || '-') + '  |  NO. REG : ' + (r.nomor_registrasi || '-'), innerX, yy, { width: innerW, align: 'right' }); yy += 13;
+    if (docType === 'registrasi-awal') doc.font('Times-Roman').fontSize(9.5).fillColor('#0F172A').text('No Registrasi _______________________', innerX, yy, { width: innerW, align: 'right' });
+    else doc.font('Helvetica-Bold').fontSize(9).fillColor(SLATE).text('NO : ' + (r.no_urut || '-') + '  |  NO. REG : ' + (r.nomor_registrasi || '-'), innerX, yy, { width: innerW, align: 'right' });
+    yy += 13;
     doc.font('Times-Bold').fontSize(13).fillColor(NAVY).text('FORMULIR', innerX, yy, { width: innerW, align: 'center' }); yy += 16;
     doc.fontSize(12).text('SURAT KETERANGAN HASIL PEMERIKSAAN NARKOTIKA', innerX, yy, { width: innerW, align: 'center' }); yy += 20;
     sec('I. IDENTITAS DIRI & PERNYATAAN KESEDIAAN');
-    two('Nama : ' + (r.nama || '-'), 'Jenis Kelamin : [' + (isL ? 'v' : ' ') + '] L   [' + (!isL ? 'v' : ' ') + '] P');
+    two('Nama : ' + (r.nama || '-'), 'Jenis Kelamin : [' + (isL ? 'v' : ' ') + '] L   [' + (isP ? 'v' : ' ') + '] P');
     two('Tempat, Tanggal Lahir : ' + (r.tempat_tanggal_lahir || '-'), 'Pekerjaan : ' + (r.pekerjaan || '-'));
     row('Alamat : ' + (r.alamat || '-'), r.alamat && r.alamat.length > 95 ? 26 : 13);
     two('No. Telepon : ' + (r.no_ponsel || '-'), 'Email : ' + (r.email || '-'));
@@ -2275,7 +2293,7 @@ app.get('/api/pdf/:docType/:id', (req, res) => {
     doc.font('Times-Bold').fillColor(NAVY).text(s.dokter_nama || r.dokter_nama || '( ........................................ )', rightX, yy, { width: innerW * 0.38, align: 'center' }); yy += 13;
     if (s.dokter_sip) doc.font('Times-Roman').fontSize(9).fillColor(SLATE).text('SIP. ' + s.dokter_sip, rightX, yy, { width: innerW * 0.38, align: 'center' });
   }
-  drawBottomFooter();
+  if (docType !== 'registrasi-awal') drawBottomFooter();
   doc.end();
 });
 
