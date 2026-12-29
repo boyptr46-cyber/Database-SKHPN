@@ -1537,7 +1537,7 @@ function showPrintModal(title, html, pdfUrl = '') {
 }
 
 // 1. Formulir Registrasi SKHPN (matching CETAK REGISTRASI)
-function buildFormulirSkhpnV9Html(r) {
+function buildFormulirSkhpnV9Html(r, opts = {}) {
   // Formulir Registrasi SKHPN v9 - 1 lembar A4/F4, tipografi rapi & seragam
   const s = state.settings;
   const isL = /^l/i.test(String(r.jenis_kelamin || ''));
@@ -1550,8 +1550,8 @@ function buildFormulirSkhpnV9Html(r) {
   const chk = (label) => '<span style="display:inline-block;margin-right:16px;white-space:nowrap;">☐ ' + label + '</span>';
   const html = buildKopSurat() +
     '<div style="font-size:12.5px;line-height:1.55;">' +
-    '<div style="text-align:right;font-family:Inter,sans-serif;font-size:11px;color:#475569;margin-bottom:2px;">NO : ' + esc(r.no_urut || '-') + ' &nbsp;|&nbsp; NO. REG : ' + esc(r.nomor_registrasi || '-') + '</div>' +
-    '<div class="doc-heading" style="margin-top:4px;"><h2>FORMULIR<br/>SURAT KETERANGAN HASIL PEMERIKSAAN NARKOTIKA</h2><div class="doc-heading-bar"></div></div>' +
+    (opts.registrasiAwal ? '<div style="margin:4px 0 2px;">NO Registrasi _______________________</div>' : '<div style="text-align:right;font-family:Inter,sans-serif;font-size:11px;color:#475569;margin-bottom:2px;">NO : ' + esc(r.no_urut || '-') + ' &nbsp;|&nbsp; NO. REG : ' + esc(r.nomor_registrasi || '-') + '</div>') +
+    '<div class="doc-heading" style="margin-top:4px;"><h2>FORMULIR<br/>SURAT KETERANGAN HASIL PEMERIKSAAN NARKOTIKA</h2>' + (opts.registrasiAwal ? '' : '<div class="doc-heading-bar"></div>') + '</div>' +
     sec('I. IDENTITAS DIRI &amp; PERNYATAAN KESEDIAAN') +
     row('Nama', '<b>' + esc(r.nama || '-') + '</b>') +
     row('Jenis Kelamin', '<span style="display:inline-block;margin-right:16px;">' + cb(isL) + ' Laki-laki</span><span style="display:inline-block;">' + cb(isP) + ' Perempuan</span>') +
@@ -1996,14 +1996,24 @@ window.cetakRegistrasiAwal = (id) => {
   };
   // Pilihan kertas A4/F4 ada di header modal pratinjau (toggle Kertas);
   // tombol Print dan Simpan PDF mengikuti ukuran yang dipilih.
-  showPrintModal('Formulir Registrasi Awal — ' + item.nama, buildFormulirSkhpnV9Html(r), '');
+  showPrintModal('Formulir Registrasi Awal — ' + item.nama, buildFormulirSkhpnV9Html(r, { registrasiAwal: true }), '');
   // Khusus Registrasi Awal: tanpa footer biru dokumen resmi
   document.querySelector('#print-content-area .paper-bottom-footer')?.remove();
-  const pdfBtn = document.getElementById('btn-download-doc-pdf');
-  if (pdfBtn) {
+  // Simpan PDF: data lokal (tanpa record server), jadi unduh lewat dialog print
+  // browser dengan @page size sesuai kertas terpilih (A4/F4).
+  const oldPdfBtn = document.getElementById('btn-download-doc-pdf');
+  if (oldPdfBtn) {
+    const pdfBtn = oldPdfBtn.cloneNode(true);
+    oldPdfBtn.replaceWith(pdfBtn);
     pdfBtn.style.display = 'inline-flex';
-    pdfBtn.href = '#';
-    pdfBtn.onclick = (e) => { e.preventDefault(); window.print(); };
+    pdfBtn.removeAttribute('target');
+    pdfBtn.href = 'javascript:void(0)';
+    pdfBtn.onclick = (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      setPrintPaper(currentPrintPaper);
+      setTimeout(() => window.print(), 50);
+    };
   }
 };
 
