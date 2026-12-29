@@ -1550,7 +1550,7 @@ function buildFormulirSkhpnV9Html(r, opts = {}) {
   const chk = (label) => '<span style="display:inline-block;margin-right:16px;white-space:nowrap;">☐ ' + label + '</span>';
   const html = buildKopSurat() +
     '<div style="font-size:12.5px;line-height:1.55;">' +
-    (opts.registrasiAwal ? '<div style="margin:4px 0 2px;">NO Registrasi _______________________</div>' : '<div style="text-align:right;font-family:Inter,sans-serif;font-size:11px;color:#475569;margin-bottom:2px;">NO : ' + esc(r.no_urut || '-') + ' &nbsp;|&nbsp; NO. REG : ' + esc(r.nomor_registrasi || '-') + '</div>') +
+    (opts.registrasiAwal ? '<div style="margin:4px 0 2px;text-align:right;">No Registrasi _______________________</div>' : '<div style="text-align:right;font-family:Inter,sans-serif;font-size:11px;color:#475569;margin-bottom:2px;">NO : ' + esc(r.no_urut || '-') + ' &nbsp;|&nbsp; NO. REG : ' + esc(r.nomor_registrasi || '-') + '</div>') +
     '<div class="doc-heading" style="margin-top:4px;"><h2>FORMULIR<br/>SURAT KETERANGAN HASIL PEMERIKSAAN NARKOTIKA</h2>' + (opts.registrasiAwal ? '' : '<div class="doc-heading-bar"></div>') + '</div>' +
     sec('I. IDENTITAS DIRI &amp; PERNYATAAN KESEDIAAN') +
     row('Nama', '<b>' + esc(r.nama || '-') + '</b>') +
@@ -2008,7 +2008,7 @@ window.cetakRegistrasiAwal = (id) => {
     pdfBtn.style.display = 'inline-flex';
     pdfBtn.removeAttribute('target');
     pdfBtn.href = 'javascript:void(0)';
-    pdfBtn.onclick = (e) => {
+    pdfBtn.addEventListener('click', (e) => {
       e.preventDefault();
       e.stopPropagation();
       setPrintPaper(currentPrintPaper);
@@ -2016,7 +2016,7 @@ window.cetakRegistrasiAwal = (id) => {
       const safeName = String(item.nama || 'Pemohon').trim().replace(/\s+/g, '_');
       document.title = safeName + '_Registrasi-Awal_(' + currentPrintPaper + ')';
       setTimeout(() => { window.print(); setTimeout(() => { document.title = prevTitle; }, 500); }, 50);
-    };
+    });
   }
 };
 
