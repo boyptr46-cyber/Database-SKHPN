@@ -1,4 +1,10 @@
 @echo off
+rem Jalan tersembunyi: relaunch diri sendiri tanpa jendela CMD (window style 0),
+rem lalu jendela awal langsung menutup. Browser tetap terbuka ke localhost:8884.
+if not "%~1"=="hidden" (
+  mshta vbscript:CreateObject("WScript.Shell").Run("""%~f0"" hidden",0,False)(window.close)
+  exit /b
+)
 title SIM-SKHPN Klinik Pratama BNNK Ciamis
 cd /d "%~dp0"
 
@@ -50,10 +56,8 @@ exit /b 0
 :no_node
 echo [ERROR] Node.js belum terpasang di komputer ini!
 echo Silakan download dan install Node.js LTS dari https://nodejs.org
-pause
 exit /b 1
 
 :install_err
 echo [ERROR] Gagal menginstall paket. Periksa koneksi internet Anda.
-pause
 exit /b 1
