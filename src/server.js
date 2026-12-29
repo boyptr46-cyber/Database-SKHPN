@@ -1971,7 +1971,7 @@ app.get('/api/pdf/:docType/:id', (req, res) => {
 
   const W = doc.page.width;
   const H = doc.page.height;
-  const framePad = 14.2; // margin 5mm (0,5 cm)
+  const framePad = 14.2; const isForm = docType === 'skhpn-form' || docType === 'registrasi-awal'; const k = (H / 841.89) * 1.18; // margin 5mm; skala huruf/spasi formulir A4 1,18x, F4 lebih besar
   const innerX = framePad + 22;
   const innerW = W - innerX * 2;
 
@@ -2242,32 +2242,32 @@ app.get('/api/pdf/:docType/:id', (req, res) => {
     const NL = String.fromCharCode(10);
     let yy = y - 6;
     const W = innerW;
-    const cell = (x, cy, w, h, t, o) => { o = o || {}; doc.lineWidth(0.7).rect(x, cy, w, h).stroke('#334155'); doc.font(o.bold ? 'Times-Bold' : 'Times-Roman').fontSize(o.size || 9.5).fillColor('#0F172A').text(t, x + 5, cy + (o.dy === undefined ? 3.5 : o.dy), { width: w - 10, align: o.align || 'left' }); };
-    const sec = (t) => { doc.rect(innerX, yy, W, 16).fill(NAVY); doc.font('Helvetica-Bold').fontSize(9.2).fillColor('#FFFFFF').text(t, innerX + 7, yy + 4, { width: W - 14 }); yy += 16; };
-    if (docType === 'registrasi-awal') doc.font('Times-Roman').fontSize(9.5).fillColor('#0F172A').text('No Registrasi _______________________', innerX, yy, { width: W, align: 'right' });
-    else doc.font('Times-Roman').fontSize(9.5).fillColor('#0F172A').text('NO. ' + (r.no_urut || '________') + '  |  NO. REG : ' + (r.nomor_registrasi || '-'), innerX, yy, { width: W, align: 'right' });
-    yy += 14;
-    doc.font('Times-Bold').fontSize(13).fillColor(NAVY).text('FORMULIR', innerX, yy, { width: W, align: 'center' }); yy += 15;
-    doc.fontSize(12).text('SURAT KETERANGAN HASIL PEMERIKSAAN NARKOTIKA', innerX, yy, { width: W, align: 'center' }); yy += 18;
+    const cell = (x, cy, w, h, t, o) => { o = o || {}; doc.lineWidth(0.7).rect(x, cy, w, h).stroke('#334155'); doc.font(o.bold ? 'Times-Bold' : 'Times-Roman').fontSize((o.size || 9.5) * k).fillColor('#0F172A').text(t, x + 5, cy + ((o.dy === undefined ? 3.5 : o.dy) * k), { width: w - 10, align: o.align || 'left', lineGap: 2 * k }); };
+    const sec = (t) => { doc.rect(innerX, yy, W, 16 * k).fill(NAVY); doc.font('Helvetica-Bold').fontSize(9.2 * k).fillColor('#FFFFFF').text(t, innerX + 7, yy + 4 * k, { width: W - 14 }); yy += 16 * k; };
+    if (docType === 'registrasi-awal') doc.font('Times-Roman').fontSize(9.5 * k).fillColor('#0F172A').text('No Registrasi _______________________', innerX, yy, { width: W, align: 'right' });
+    else doc.font('Times-Roman').fontSize(9.5 * k).fillColor('#0F172A').text('NO. ' + (r.no_urut || '________') + '  |  NO. REG : ' + (r.nomor_registrasi || '-'), innerX, yy, { width: W, align: 'right' });
+    yy += 14 * k;
+    doc.font('Times-Bold').fontSize(13 * k).fillColor(NAVY).text('FORMULIR', innerX, yy, { width: W, align: 'center' }); yy += 15 * k;
+    doc.fontSize(12 * k).text('SURAT KETERANGAN HASIL PEMERIKSAAN NARKOTIKA', innerX, yy, { width: W, align: 'center' }); yy += 18 * k;
     sec('I. IDENTITAS DIRI & PERNYATAAN KESEDIAAN');
     const c1 = W * 0.55; const c2 = W - c1;
-    cell(innerX, yy, c1, 15, 'Nama : ' + (r.nama || '-'), { bold: true }); cell(innerX + c1, yy, c2, 15, 'Jenis Kelamin : [' + (isL ? 'v' : ' ') + '] Laki-laki   [' + (isP ? 'v' : ' ') + '] Perempuan'); yy += 15;
-    cell(innerX, yy, c1, 15, 'Tempat, Tanggal Lahir : ' + (r.tempat_tanggal_lahir || '-')); cell(innerX + c1, yy, c2, 15, 'Pekerjaan : ' + (r.pekerjaan || '-')); yy += 15;
-    cell(innerX, yy, c1, 30, 'Alamat : ' + (r.alamat || '-')); cell(innerX + c1, yy, c2, 15, 'No. Telepon : ' + (r.no_ponsel || '-')); cell(innerX + c1, yy + 15, c2, 15, 'Email : ' + (r.email || '-')); yy += 30;
-    cell(innerX, yy, W, 15, 'Keperluan : ' + (r.keperluan || '-')); yy += 15;
-    cell(innerX, yy, W * 0.62, 62, 'Dengan ini saya menyatakan bersedia diambil urine saya untuk dilakukan pemeriksaan terhadap Zat Psikoaktif (Narkotika, Psikotropika dan Zat Adiktif Lainnya) dan bersedia memberikan keterangan yang diperlukan dengan sebenar-benarnya.', { align: 'justify' });
-    cell(innerX + W * 0.62, yy, W * 0.38, 62, kotaForm + ', ' + tglForm + NL + 'Yang Menyatakan,' + NL + NL + NL + '( ' + (r.nama || '................................') + ' )', { align: 'center' }); yy += 62;
+    cell(innerX, yy, c1, 15 * k, 'Nama : ' + (r.nama || '-'), { bold: true }); cell(innerX + c1, yy, c2, 15 * k, 'Jenis Kelamin : [' + (isL ? 'v' : ' ') + '] Laki-laki   [' + (isP ? 'v' : ' ') + '] Perempuan'); yy += 15 * k;
+    cell(innerX, yy, c1, 15 * k, 'Tempat, Tanggal Lahir : ' + (r.tempat_tanggal_lahir || '-')); cell(innerX + c1, yy, c2, 15 * k, 'Pekerjaan : ' + (r.pekerjaan || '-')); yy += 15 * k;
+    cell(innerX, yy, c1, 30 * k, 'Alamat : ' + (r.alamat || '-')); cell(innerX + c1, yy, c2, 15 * k, 'No. Telepon : ' + (r.no_ponsel || '-')); cell(innerX + c1, yy + 15, c2, 15 * k, 'Email : ' + (r.email || '-')); yy += 30 * k;
+    cell(innerX, yy, W, 15 * k, 'Keperluan : ' + (r.keperluan || '-')); yy += 15 * k;
+    cell(innerX, yy, W * 0.62, 62 * k, 'Dengan ini saya menyatakan bersedia diambil urine saya untuk dilakukan pemeriksaan terhadap Zat Psikoaktif (Narkotika, Psikotropika dan Zat Adiktif Lainnya) dan bersedia memberikan keterangan yang diperlukan dengan sebenar-benarnya.', { align: 'justify' });
+    cell(innerX + W * 0.62, yy, W * 0.38, 62 * k, kotaForm + ', ' + tglForm + NL + 'Yang Menyatakan,' + NL + NL + NL + '( ' + (r.nama || '................................') + ' )', { align: 'center' }); yy += 62 * k;
     sec('II. ANAMNESA (Lingkari/Centang salah satu)');
-    cell(innerX, yy, W, 52, '1. Apakah Saudara pernah berobat ke dokter dalam 1 minggu terakhir ini?   [ ] Pernah   [ ] Tidak Pernah' + NL + '    Terakhir berobat tanggal : ........................   Bukti resep : [ ] Ada   [ ] Tidak Ada' + NL + '    Diagnosa penyakit : ........................................................................................................' + NL + '    Obat yang diberikan : 1. ........................  2. ........................  3. ........................'); yy += 52;
-    cell(innerX, yy, W, 52, '2. Apakah Saudara pernah menggunakan narkoba?   [ ] Pernah   [ ] Tidak Pernah' + NL + '    Jenis narkoba : [ ] a. Ganja   [ ] b. Shabu   [ ] c. Ekstasi   [ ] d. Heroin' + NL + '                          [ ] e. Kokain   [ ] f. Morfin   [ ] g. Benzodiazepin   [ ] h. Lainnya : ................' + NL + '    Terakhir kali menggunakan : ........................................................................'); yy += 52;
-    cell(innerX, yy, W, 28, '3. Apakah Saudara pernah menjalani rehabilitasi narkoba?   [ ] Pernah   [ ] Tidak Pernah' + NL + '    Terakhir berobat / rehabilitasi : ................................................................'); yy += 28;
+    cell(innerX, yy, W, 52 * k, '1. Apakah Saudara pernah berobat ke dokter dalam 1 minggu terakhir ini?   [ ] Pernah   [ ] Tidak Pernah' + NL + '    Terakhir berobat tanggal : ........................   Bukti resep : [ ] Ada   [ ] Tidak Ada' + NL + '    Diagnosa penyakit : ........................................................................................................' + NL + '    Obat yang diberikan : 1. ........................  2. ........................  3. ........................'); yy += 52 * k;
+    cell(innerX, yy, W, 52 * k, '2. Apakah Saudara pernah menggunakan narkoba?   [ ] Pernah   [ ] Tidak Pernah' + NL + '    Jenis narkoba : [ ] a. Ganja   [ ] b. Shabu   [ ] c. Ekstasi   [ ] d. Heroin' + NL + '                          [ ] e. Kokain   [ ] f. Morfin   [ ] g. Benzodiazepin   [ ] h. Lainnya : ................' + NL + '    Terakhir kali menggunakan : ........................................................................'); yy += 52 * k;
+    cell(innerX, yy, W, 28 * k, '3. Apakah Saudara pernah menjalani rehabilitasi narkoba?   [ ] Pernah   [ ] Tidak Pernah' + NL + '    Terakhir berobat / rehabilitasi : ................................................................'); yy += 28 * k;
     sec('III. PEMERIKSAAN FISIK & PSIKIATRIS (Diisi Oleh Dokter)');
     const vital = [['TD', '......../........ mmHg'], ['N/P', '........ x/mnt'], ['R', '........ x/mnt'], ['S', '........ C'], ['BB', '........ kg'], ['TB', '........ cm']];
-    vital.forEach((v, i) => cell(innerX + (W / 6) * i, yy, W / 6, 28, v[0] + NL + v[1], { align: 'center' })); yy += 28;
-      { const pfH = 174; doc.rect(innerX, yy, c1, pfH).stroke(); doc.font('Times-Bold').fontSize(9).text('PEMERIKSAAN FISIK', innerX + 6, yy + 5, { width: c1 - 12, align: 'center' });
+    vital.forEach((v, i) => cell(innerX + (W / 6) * i, yy, W / 6, 28 * k, v[0] + NL + v[1], { align: 'center' })); yy += 28 * k;
+      { const pfH = 174 * k; doc.rect(innerX, yy, c1, pfH).stroke(); doc.font('Times-Bold').fontSize(9 * k).text('PEMERIKSAAN FISIK', innerX + 6, yy + 5 * k, { width: c1 - 12, align: 'center' });
         const pfRows = [['Keadaan Umum', '[ ] Baik   [ ] Sedang   [ ] Buruk'], ['Kesadaran', '[ ] Compos Mentis   [ ] Lainnya : ..........'], ['Penampilan', '[ ] Rapi   [ ] Tidak Rapi'], ['Cara Berjalan', '[ ] Normal   [ ] Tidak Normal'], ['Cara Bicara', '[ ] Lancar   [ ] Tidak Lancar'], ['Mata', ''], ['   Konjungtiva', '[ ] Tidak Anemis   [ ] Anemis'], ['   Sklera', '[ ] Tidak Ikterik   [ ] Ikterik'], ['   Pupil', '[ ] Isokor   [ ] Anisokor'], ['Ekstremitas', ''], ['   Needle Track', '[ ] Tidak Ada   [ ] Ada'], ['   Tremor', '[ ] Tidak Ada   [ ] Ada'], ['Lainnya', '................................................']];
-        let pfY = yy + 20; pfRows.forEach(([pfLabel, pfOpts]) => { doc.font(pfOpts ? 'Times-Roman' : 'Times-Bold').fontSize(8.5).text(pfLabel, innerX + 6, pfY, { width: 84, lineBreak: false }); if (pfOpts) { doc.text(':', innerX + 92, pfY, { lineBreak: false }); doc.text(pfOpts, innerX + 100, pfY, { width: c1 - 106, lineBreak: false }); } pfY += 11; }); }
-    cell(innerX + c1, yy, c2, 174, 'PEMERIKSAAN PSIKIATRIS' + NL + 'Alur Pembicaraan : [ ] Koheren   [ ] Inkoheren' + NL + 'Waham : [ ] Ada   [ ] Tidak Ada' + NL + 'Halusinasi : [ ] Ada   [ ] Tidak Ada' + NL + 'Lainnya : ................................................' + NL + NL + kotaForm + ', ' + tglForm + NL + 'Pemeriksa,' + NL + NL + NL + '( ........................ )'); yy += 118;
+        let pfY = yy + 20 * k; pfRows.forEach(([pfLabel, pfOpts]) => { doc.font(pfOpts ? 'Times-Roman' : 'Times-Bold').fontSize(8.5 * k).text(pfLabel, innerX + 6, pfY, { width: 84 * k, lineBreak: false }); if (pfOpts) { doc.text(':', innerX + 92 * k, pfY, { lineBreak: false }); doc.text(pfOpts, innerX + 100 * k, pfY, { width: c1 - 106 * k, lineBreak: false }); } pfY += 11 * k; }); }
+    cell(innerX + c1, yy, c2, 174 * k, 'PEMERIKSAAN PSIKIATRIS' + NL + 'Alur Pembicaraan : [ ] Koheren   [ ] Inkoheren' + NL + 'Waham : [ ] Ada   [ ] Tidak Ada' + NL + 'Halusinasi : [ ] Ada   [ ] Tidak Ada' + NL + 'Lainnya : ................................................' + NL + NL + kotaForm + ', ' + tglForm + NL + 'Pemeriksa,' + NL + NL + NL + '( ........................ )'); yy += 174 * k;
   }
   if (docType !== 'registrasi-awal') drawBottomFooter();
   doc.end();
