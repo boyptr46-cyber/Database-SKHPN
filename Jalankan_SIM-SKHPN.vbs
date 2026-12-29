@@ -11,10 +11,10 @@ If shell.Run("cmd /c where node >nul 2>nul", 0, True) <> 0 Then
   WScript.Quit 1
 End If
 
-' Jika node_modules belum ada, jalankan npm install sekali dengan jendela terlihat
+' Jika node_modules belum ada, jalankan npm install sekali secara tersembunyi (window style 0)
 If Not fso.FolderExists(appDir & "\node_modules") Then
   cmdInstall = "cmd /c cd /d """ & appDir & """ && echo Menginstall paket pertama kali... && npm install"
-  shell.Run cmdInstall, 1, True
+  shell.Run cmdInstall, 0, True
 End If
 
 ' Cek apakah server sudah berjalan di port 8884
