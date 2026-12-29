@@ -1523,6 +1523,7 @@ function showPrintModal(title, html, pdfUrl = '') {
   document.getElementById('print-modal-title').textContent = title;
   document.getElementById('print-content-area').innerHTML = wrapOfficialPaper(html);
   const pdfBtn = document.getElementById('btn-download-doc-pdf');
+  if (pdfBtn) pdfBtn.onclick = null;
   if (pdfBtn) {
     if (pdfUrl) {
       pdfBtn.href = `${pdfUrl}?paper=${currentPrintPaper}`;
@@ -1536,11 +1537,11 @@ function showPrintModal(title, html, pdfUrl = '') {
 }
 
 // 1. Formulir Registrasi SKHPN (matching CETAK REGISTRASI)
-window.printSkhpnForm = async (id) => {
-  // Formulir Registrasi SKHPN v9 - 1 lembar A4
-  const r = await api('/api/skhpn/' + id);
+function buildFormulirSkhpnV9Html(r) {
+  // Formulir Registrasi SKHPN v9 - 1 lembar A4/F4
   const s = state.settings;
-  const isL = /^l/i.test(String(r.jenis_kelamin || 'Laki-laki'));
+  const isL = /^l/i.test(String(r.jenis_kelamin || ''));
+  const isP = /^p/i.test(String(r.jenis_kelamin || ''));
   const cb = (on) => (on ? '☑' : '☐');
   const sec = (t) => '<div style="background:#0b2545;color:#fff;font-weight:700;font-family:Inter,sans-serif;font-size:11px;padding:3px 8px;margin:8px 0 5px;border-radius:3px;">' + t + '</div>';
   const html = buildKopSurat() +
@@ -1548,7 +1549,7 @@ window.printSkhpnForm = async (id) => {
     '<div style="text-align:right;font-family:Inter,sans-serif;font-size:11px;color:#475569;">NO : ' + esc(r.no_urut || '-') + ' &nbsp;|&nbsp; NO. REG : ' + esc(r.nomor_registrasi || '-') + '</div>' +
     '<div class="doc-heading" style="margin-top:4px;"><h2>FORMULIR<br/>SURAT KETERANGAN HASIL PEMERIKSAAN NARKOTIKA</h2><div class="doc-heading-bar"></div></div>' +
     sec('I. IDENTITAS DIRI &amp; PERNYATAAN KESEDIAAN') +
-    '<div style="display:flex;gap:16px;"><div style="flex:1.4;">Nama : <b>' + esc(r.nama || '-') + '</b></div><div style="flex:1;">Jenis Kelamin : ' + cb(isL) + ' L &nbsp; ' + cb(!isL) + ' P</div></div>' +
+    '<div style="display:flex;gap:16px;"><div style="flex:1.4;">Nama : <b>' + esc(r.nama || '-') + '</b></div><div style="flex:1;">Jenis Kelamin : ' + cb(isL) + ' L &nbsp; ' + cb(isP) + ' P</div></div>' +
     '<div style="display:flex;gap:16px;"><div style="flex:1.4;">Tempat, Tanggal Lahir : ' + esc(r.tempat_tanggal_lahir || '-') + '</div><div style="flex:1;">Pekerjaan : ' + esc(r.pekerjaan || '-') + '</div></div>' +
     '<div>Alamat : ' + esc(r.alamat || '-') + '</div>' +
     '<div style="display:flex;gap:16px;"><div style="flex:1.4;">No. Telepon : ' + esc(r.no_ponsel || '-') + '</div><div style="flex:1;">Email : ' + esc(r.email || '-') + '</div></div>' +
@@ -1576,8 +1577,13 @@ window.printSkhpnForm = async (id) => {
     '<div>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Halusinasi ☐ Ada &nbsp; ☐ Tidak Ada &nbsp;&nbsp;&nbsp; Lainnya : ................................................</div>' +
     '<div style="display:flex;justify-content:flex-end;margin-top:8px;"><div style="width:42%;text-align:center;"><div>' + esc(s.kota || 'Ciamis') + ', ' + formatDateID(r.tanggal_registrasi) + '</div><div>Dokter Pemeriksa,</div><div style="height:42px;"></div><div><b>' + esc(s.dokter_nama || 'dr. Irfan Aktori Abdillah') + '</b></div><div style="font-size:11px;color:#475569;">' + esc(s.dokter_sip || '') + '</div></div></div>' +
     '</div>';
+  return html;
+}
+
+window.printSkhpnForm = async (id) => {
+  const r = await api('/api/skhpn/' + id);
   currentPrintPaper = 'A4';
-  showPrintModal('Formulir Registrasi SKHPN — ' + r.nama, html, '/api/pdf/skhpn-form/' + r.id);
+  showPrintModal('Formulir Registrasi SKHPN — ' + r.nama, buildFormulirSkhpnV9Html(r), '/api/pdf/skhpn-form/' + r.id);
 };
 
 // 2. Lembar Hasil SKHPN
@@ -1924,6 +1930,7 @@ function renderRegistrasiAwal() {
     '<td>' + esc(item.no_hp) + '</td>' +
     '<td>' + esc(item.kategori_keperluan) + '</td>' +
     '<td style="white-space:nowrap;">' +
+      '<button type="button" class="btn btn-outline btn-sm" onclick="cetakRegistrasiAwal(' + item.id + ')">Cetak</button> ' +
       '<button type="button" class="btn btn-primary btn-sm" onclick="lanjutRegistrasiAwal(' + item.id + ')">Lanjut ke Input SKHPN</button> ' +
       '<button type="button" class="btn btn-danger btn-sm" onclick="hapusRegistrasiAwal(' + item.id + ')">Hapus</button>' +
     '</td></tr>'
@@ -1970,6 +1977,27 @@ document.getElementById('form-registrasi-awal')?.addEventListener('submit', (e) 
   renderRegistrasiAwal();
   toast('Registrasi awal berhasil disimpan!');
 });
+
+window.cetakRegistrasiAwal = (id) => {
+  const item = getRegistrasiAwal().find((row) => row.id === id);
+  if (!item) return;
+  const r = {
+    nama: item.nama,
+    nik: item.nik,
+    no_ponsel: item.no_hp,
+    keperluan: item.kategori_keperluan,
+    tanggal_registrasi: item.tanggal_registrasi,
+  };
+  // Pilihan kertas A4/F4 ada di header modal pratinjau (toggle Kertas);
+  // tombol Print dan Simpan PDF mengikuti ukuran yang dipilih.
+  showPrintModal('Formulir Registrasi Awal — ' + item.nama, buildFormulirSkhpnV9Html(r), '');
+  const pdfBtn = document.getElementById('btn-download-doc-pdf');
+  if (pdfBtn) {
+    pdfBtn.style.display = 'inline-flex';
+    pdfBtn.href = '#';
+    pdfBtn.onclick = (e) => { e.preventDefault(); window.print(); };
+  }
+};
 
 loadRegistrasiAwal();
 
