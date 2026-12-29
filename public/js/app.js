@@ -1531,49 +1531,47 @@ function showPrintModal(title, html, pdfUrl = '') {
 
 // 1. Formulir Registrasi SKHPN (matching CETAK REGISTRASI)
 window.printSkhpnForm = async (id) => {
-  const r = await api(`/api/skhpn/${id}`);
+  // Formulir Registrasi SKHPN v9 - 1 lembar A4
+  const r = await api('/api/skhpn/' + id);
   const s = state.settings;
-  const html = `
-    ${buildKopSurat()}
-    <div style="text-align:right; font-family:Inter,sans-serif; font-size:11px; color:#475569; margin-top:8px;">NO. URUT : <b>${esc(r.no_urut || '-')}</b> &nbsp;|&nbsp; NO. REG : <b>${esc(r.nomor_registrasi || '-')}</b></div>
-    <div class="doc-heading" style="margin-top:10px;">
-      <h2>FORMULIR<br/>SURAT KETERANGAN HASIL PEMERIKSAAN NARKOTIKA</h2>
-      <div class="doc-heading-bar"></div>
-    </div>
-    <p style="margin:0 0 6px;">Saya yang bertanda tangan di bawah ini :</p>
-    <div class="doc-id-card">
-      <table class="doc-table">
-        <tr><td style="width:175px;">Nama Lengkap</td><td style="width:12px;">:</td><td><b>${esc(r.nama)}</b></td></tr>
-        <tr><td>NIK</td><td>:</td><td>${esc(r.nik || '-')}</td></tr>
-        <tr><td>Jenis Kelamin</td><td>:</td><td>${esc(r.jenis_kelamin || '-')}</td></tr>
-        <tr><td>Tempat, Tanggal Lahir</td><td>:</td><td>${esc(r.tempat_tanggal_lahir || '-')}</td></tr>
-        <tr><td>Alamat</td><td>:</td><td>${esc(r.alamat || '-')}</td></tr>
-        <tr><td>Pekerjaan</td><td>:</td><td>${esc(r.pekerjaan || '-')}</td></tr>
-        <tr><td>No. Telepon</td><td>:</td><td>${esc(r.no_ponsel || '-')}</td></tr>
-        <tr><td>Email</td><td>:</td><td>${esc(r.email || '-')}</td></tr>
-        <tr><td>Keperluan</td><td>:</td><td>${esc(r.keperluan || '-')}</td></tr>
-      </table>
-    </div>
-    <p style="text-align:justify;">Dengan ini menyatakan bersedia diambil urine untuk keperluan pemeriksaan narkotika di Klinik Pratama BNN Kabupaten Ciamis, dan menyatakan bahwa data identitas yang saya berikan di atas adalah benar.</p>
-    <div class="doc-footer-grid">
-      <div style="flex:1;">
-        <p style="font-weight:700; color:#0b2545; margin:0 0 8px;">Petugas Pemeriksa :</p>
-        <table class="doc-vitals">
-          <tr><td>1. Nama</td><td>: ________________________</td></tr>
-          <tr><td>&nbsp;&nbsp;&nbsp;No. Identitas (KTP/NIP)</td><td>: ________________________</td></tr>
-          <tr><td style="padding-top:10px;">2. Nama</td><td style="padding-top:10px;">: ________________________</td></tr>
-          <tr><td>&nbsp;&nbsp;&nbsp;No. Identitas (KTP/NIP)</td><td>: ________________________</td></tr>
-        </table>
-      </div>
-      <div class="doc-sign">
-        <div>${esc(s.kota || 'Ciamis')}, ${formatDateID(r.tanggal_registrasi)}</div>
-        <div>Yang Menyatakan,</div>
-        <div class="doc-sign-space"></div>
-        <div class="doc-sign-name">${esc(r.nama)}</div>
-      </div>
-    </div>
-  `;
-  showPrintModal(`Formulir Registrasi SKHPN — ${r.nama}`, html, `/api/pdf/skhpn-form/${r.id}`);
+  const isL = /^l/i.test(String(r.jenis_kelamin || 'Laki-laki'));
+  const cb = (on) => (on ? '☑' : '☐');
+  const sec = (t) => '<div style="background:#0b2545;color:#fff;font-weight:700;font-family:Inter,sans-serif;font-size:11px;padding:3px 8px;margin:8px 0 5px;border-radius:3px;">' + t + '</div>';
+  const html = buildKopSurat() +
+    '<div style="font-size:12px;line-height:1.4;">' +
+    '<div style="text-align:right;font-family:Inter,sans-serif;font-size:11px;color:#475569;">NO : ' + esc(r.no_urut || '-') + ' &nbsp;|&nbsp; NO. REG : ' + esc(r.nomor_registrasi || '-') + '</div>' +
+    '<div class="doc-heading" style="margin-top:4px;"><h2>FORMULIR<br/>SURAT KETERANGAN HASIL PEMERIKSAAN NARKOTIKA</h2><div class="doc-heading-bar"></div></div>' +
+    sec('I. IDENTITAS DIRI &amp; PERNYATAAN KESEDIAAN') +
+    '<div style="display:flex;gap:16px;"><div style="flex:1.4;">Nama : <b>' + esc(r.nama || '-') + '</b></div><div style="flex:1;">Jenis Kelamin : ' + cb(isL) + ' L &nbsp; ' + cb(!isL) + ' P</div></div>' +
+    '<div style="display:flex;gap:16px;"><div style="flex:1.4;">Tempat, Tanggal Lahir : ' + esc(r.tempat_tanggal_lahir || '-') + '</div><div style="flex:1;">Pekerjaan : ' + esc(r.pekerjaan || '-') + '</div></div>' +
+    '<div>Alamat : ' + esc(r.alamat || '-') + '</div>' +
+    '<div style="display:flex;gap:16px;"><div style="flex:1.4;">No. Telepon : ' + esc(r.no_ponsel || '-') + '</div><div style="flex:1;">Email : ' + esc(r.email || '-') + '</div></div>' +
+    '<div>Keperluan : ' + esc(r.keperluan || '-') + '</div>' +
+    '<p style="text-align:justify;margin:6px 0;">Dengan ini saya menyatakan bersedia diambil urine saya untuk dilakukan pemeriksaan terhadap Zat Psikoaktif (Narkotika, Psikotropika dan Zat Adiktif Lainnya) dan bersedia memberikan keterangan yang diperlukan dengan sebenar-benarnya.</p>' +
+    '<div style="display:flex;gap:16px;"><div style="flex:1.2;"><b style="color:#0b2545;">PETUGAS PEMERIKSA</b><div>1. Nama : ........................................</div><div>&nbsp;&nbsp;&nbsp;No. Identitas : ................................</div><div>2. Nama : ........................................</div><div>&nbsp;&nbsp;&nbsp;No. Identitas : ................................</div></div>' +
+    '<div style="flex:1;text-align:center;"><div>' + esc(s.kota || 'Ciamis') + ', ' + formatDateID(r.tanggal_registrasi) + '</div><div>Yang menyatakan,</div><div style="height:38px;"></div><div><b>( ' + esc(r.nama || '................................') + ' )</b></div></div></div>' +
+    sec('II. ANAMNESA') +
+    '<div>1. Apakah Saudara pernah berobat ke dokter dalam 1 minggu terakhir ini? &nbsp; ☐ Pernah &nbsp; ☐ Tidak Pernah</div>' +
+    '<div>&nbsp;&nbsp;&nbsp;Terakhir berobat tanggal : ........................ &nbsp; Bukti resep : ☐ Ada &nbsp; ☐ Tidak Ada</div>' +
+    '<div>&nbsp;&nbsp;&nbsp;Diagnosa penyakit : ........................................................................................................</div>' +
+    '<div>&nbsp;&nbsp;&nbsp;Obat yang diberikan : 1. ........................ &nbsp; 2. ........................ &nbsp; 3. ........................</div>' +
+    '<div>2. Apakah Saudara pernah menggunakan narkoba? &nbsp; ☐ Pernah &nbsp; ☐ Tidak Pernah</div>' +
+    '<div>&nbsp;&nbsp;&nbsp;Jenis narkoba : ☐ a. Ganja &nbsp; ☐ b. Shabu &nbsp; ☐ c. Ekstasi &nbsp; ☐ d. Heroin</div>' +
+    '<div>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;☐ e. Kokain &nbsp; ☐ f. Morfin &nbsp; ☐ g. Benzodiazepin &nbsp; ☐ h. Lainnya : ................</div>' +
+    '<div>&nbsp;&nbsp;&nbsp;Terakhir kali menggunakan : ........................................................................</div>' +
+    '<div>3. Apakah Saudara pernah menjalani rehabilitasi narkoba? &nbsp; ☐ Pernah &nbsp; ☐ Tidak Pernah</div>' +
+    '<div>&nbsp;&nbsp;&nbsp;Terakhir berobat / rehabilitasi : ................................................................</div>' +
+    sec('III. PEMERIKSAAN FISIK &amp; PSIKIATRIS') +
+    '<div>Tanda Vital : &nbsp; TD : ......../........ mmHg &nbsp;&nbsp; N/P : ........ x/mnt &nbsp;&nbsp; R : ........ x/mnt &nbsp;&nbsp; S : ........ °C &nbsp;&nbsp; BB : ........ kg &nbsp;&nbsp; TB : ........ cm</div>' +
+    '<div>Keadaan Umum : ☐ Baik &nbsp; ☐ Sedang &nbsp; ☐ Buruk &nbsp;&nbsp;&nbsp; Kesadaran : ☐ Compos Mentis &nbsp; ☐ Lainnya : ................</div>' +
+    '<div>Mata : Pupil ☐ Isokor &nbsp; ☐ Anisokor &nbsp;&nbsp;&nbsp; Konjungtiva ☐ Anemis &nbsp; ☐ Tidak Anemis</div>' +
+    '<div>Ekstremitas : ☐ Tremor &nbsp; ☐ Tidak Tremor &nbsp;&nbsp;&nbsp; Lainnya : ................................................................</div>' +
+    '<div>Psikiatris : Alur Pikir ☐ Koheren &nbsp; ☐ Inkoheren &nbsp;&nbsp;&nbsp; Waham ☐ Ada &nbsp; ☐ Tidak Ada</div>' +
+    '<div>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Halusinasi ☐ Ada &nbsp; ☐ Tidak Ada &nbsp;&nbsp;&nbsp; Lainnya : ................................................</div>' +
+    '<div style="display:flex;justify-content:flex-end;margin-top:8px;"><div style="width:42%;text-align:center;"><div>' + esc(s.kota || 'Ciamis') + ', ' + formatDateID(r.tanggal_registrasi) + '</div><div>Dokter Pemeriksa,</div><div style="height:42px;"></div><div><b>' + esc(s.dokter_nama || 'dr. Irfan Aktori Abdillah') + '</b></div><div style="font-size:11px;color:#475569;">' + esc(s.dokter_sip || '') + '</div></div></div>' +
+    '</div>';
+  currentPrintPaper = 'A4';
+  showPrintModal('Formulir Registrasi SKHPN — ' + r.nama, html, '/api/pdf/skhpn-form/' + r.id);
 };
 
 // 2. Lembar Hasil SKHPN
