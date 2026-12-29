@@ -2012,7 +2012,10 @@ window.cetakRegistrasiAwal = (id) => {
       e.preventDefault();
       e.stopPropagation();
       setPrintPaper(currentPrintPaper);
-      setTimeout(() => window.print(), 50);
+      const prevTitle = document.title;
+      const safeName = String(item.nama || 'Pemohon').trim().replace(/\s+/g, '_');
+      document.title = safeName + '_Registrasi-Awal_(' + currentPrintPaper + ')';
+      setTimeout(() => { window.print(); setTimeout(() => { document.title = prevTitle; }, 500); }, 50);
     };
   }
 };
