@@ -1197,32 +1197,13 @@ tbody tr:hover { background: var(--bg-surface-subtle); }
 
 /* ================= PRINT MEDIA ================= */
 @media print {
-  body { background: #fff !important; }
-  .app-shell, .toast-container, .modal-header, .modal-footer, .no-print {
-    display: none !important;
-  }
-  .modal-backdrop {
-    position: static !important;
-    background: transparent !important;
-    padding: 0 !important;
-    display: block !important;
-  }
-  .modal {
-    box-shadow: none !important;
-    border: none !important;
-    max-width: 100% !important;
-    max-height: none !important;
-    border-radius: 0 !important;
-  }
-  .modal-body { padding: 0 !important; overflow: visible !important; }
-  .print-paper {
-    width: 100% !important;
-    min-height: 275mm !important;
-    padding: 0 !important;
-    box-shadow: none !important;
-    margin: 0 !important;
-  }
-  .print-paper.paper-f4 {
-    min-height: 308mm !important;
-  }
+  /* Cetak fokus surat: sembunyikan dashboard & semua modal lain,
+     hanya sheet kertas di #modal-print yang tampil. */
+  body > *:not(#modal-print) { display: none !important; }
+  body { background: #fff; }
+  #modal-print { position: static !important; display: block !important; background: transparent !important; padding: 0 !important; }
+  #modal-print .modal-header, #modal-print .modal-footer, .no-print { display: none !important; }
+  #modal-print .modal { box-shadow: none !important; border: none !important; max-width: none !important; width: 100% !important; max-height: none !important; border-radius: 0 !important; }
+  #print-content-area { padding: 0 !important; background: #fff !important; max-height: none !important; overflow: visible !important; }
+  .print-paper { box-shadow: none !important; margin: 0 !important; width: 100% !important; min-height: auto !important; }
 }
