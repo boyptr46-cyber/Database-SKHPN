@@ -1476,7 +1476,7 @@ window.setPrintPaper = (paper) => {
   }
   const pdfBtn = document.getElementById('btn-download-doc-pdf');
   if (pdfBtn && currentPdfBaseUrl) {
-    pdfBtn.href = `${currentPdfBaseUrl}?paper=${currentPrintPaper}`;
+    pdfBtn.href = currentPdfBaseUrl + (currentPdfBaseUrl.includes('?') ? '&paper=' : '?paper=') + currentPrintPaper;
   }
 
   ensurePageStyleEl().textContent = currentPrintPaper === 'F4'
@@ -1493,7 +1493,7 @@ function buildKopSurat() {
         <div class="kop-kicker">${esc(s.sub_instansi || 'BADAN NARKOTIKA NASIONAL KABUPATEN CIAMIS')}</div>
         <div class="kop-title">${esc(s.nama_instansi || 'KLINIK PRATAMA "BNNK CIAMIS"')}</div>
         <div class="kop-sub">${esc(s.alamat || 'Jalan Mr. Iwa Kusumasumantri Blok. 12 Kertasari Ciamis 46213')}</div>
-        <div class="kop-sub">Telepon : ${esc(s.telepon || '(0265) 771899 / Faximili : (0265) 775093')}</div>
+        <div class="kop-sub">Telepon/Fax : ${esc(s.telepon || '(0265) 771899 / Faximili : (0265) 775093')}${s.whatsapp ? ' / WA : ' + esc(s.whatsapp) : ''}</div>
         <div class="kop-sub">e-mail : ${esc(s.email || 'klinikpratamabnnkciamis@gmail.com')}</div>
       </div>
       <img src="/assets/logo-klinik.png" alt="Logo Klinik Pratama" />
@@ -1526,7 +1526,7 @@ function showPrintModal(title, html, pdfUrl = '') {
   if (pdfBtn) pdfBtn.onclick = null;
   if (pdfBtn) {
     if (pdfUrl) {
-      pdfBtn.href = `${pdfUrl}?paper=${currentPrintPaper}`;
+      pdfBtn.href = pdfUrl + (pdfUrl.includes('?') ? '&paper=' : '?paper=') + currentPrintPaper;
       pdfBtn.style.display = 'inline-flex';
     } else {
       pdfBtn.style.display = 'none';
