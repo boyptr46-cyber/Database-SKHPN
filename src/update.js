@@ -111,6 +111,20 @@ function restartServer(rootDir) {
 
 function registerUpdateRoute(app, rootDir) {
   let updating = false;
+  app.get('/api/update/check', async (req, res) => {
+    if (!isLoopback(req)) return res.status(403).json({ error: 'Update hanya bisa dari komputer ini.' });
+    let available = true;
+    try {
+      if (fs.existsSync(path.join(rootDir, '.git'))) {
+        await run('git', ['fetch', 'origin', 'main'], { cwd: rootDir });
+        const local = (await run('git', ['rev-parse', 'HEAD'], { cwd: rootDir })).stdout.trim();
+        const remote = (await run('git', ['rev-parse', 'origin/main'], { cwd: rootDir })).stdout.trim();
+        available = local !== remote;
+      }
+    } catch { available = true; }
+    res.json({ available });
+  });
+
   app.post('/api/update', async (req, res) => {
     if (!isLoopback(req)) {
       return res.status(403).json({ ok: false, message: 'Update hanya bisa dijalankan dari komputer server ini.' });
@@ -123,7 +137,7 @@ function registerUpdateRoute(app, rootDir) {
       const result = (await gitPull(rootDir)) || (await zipUpdate(rootDir));
       if (!result.changed) {
         updating = false;
-        return res.json({ ok: true, changed: false, restarting: false, message: 'Sudah versi terbaru, tidak ada update.' });
+        return res.json({ ok: true, changed: false, restarting: false, message: 'Versi sudah Terbaru' });
       }
       await ensureDeps(rootDir);
       res.json({ ok: true, changed: true, restarting: true, message: 'Update berhasil dipasang. Aplikasi memuat ulang...' });
