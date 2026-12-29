@@ -1480,8 +1480,8 @@ window.setPrintPaper = (paper) => {
   }
 
   ensurePageStyleEl().textContent = currentPrintPaper === 'F4'
-    ? '@media print { @page { size: 215mm 330mm; margin: 10mm; } }'
-    : '@media print { @page { size: 210mm 297mm; margin: 10mm; } }';
+    ? '@media print { @page { size: 215mm 330mm; margin: 5mm; } }'
+    : '@media print { @page { size: 210mm 297mm; margin: 5mm; } }';
 };
 
 function buildKopSurat() {
