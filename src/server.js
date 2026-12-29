@@ -1971,7 +1971,7 @@ app.get('/api/pdf/:docType/:id', (req, res) => {
 
   const W = doc.page.width;
   const H = doc.page.height;
-  const framePad = 24;
+  const framePad = 14.2; // margin 5mm (0,5 cm)
   const innerX = framePad + 22;
   const innerW = W - innerX * 2;
 
