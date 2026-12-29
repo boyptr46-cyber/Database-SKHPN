@@ -19,6 +19,7 @@ const BULAN_ID = [
 
 const VIEW_META = {
   dashboard: ['Dashboard Layanan SKHPN', 'Ringkasan capaian, stok alat tes urine, dan layanan Klinik Pratama BNNK Ciamis'],
+  registrasi: ['Registrasi Awal', 'Pencatatan awal pemohon sebelum lanjut ke Input SKHPN Baru'],
   skhpn: ['Database & Input SKHPN (Regular & 0 Rupiah)', 'Penginputan cepat, filter Regular / 0 Rupiah, dan cetak Formulir / Lembar SKHPN'],
   sehat: ['Surat Keterangan Sehat', 'Kelola data pemeriksaan fisik (tanda vital) dan cetak Surat Keterangan Sehat'],
   bw: ['Surat Keterangan Buta Warna', 'Kelola data pemeriksaan tes buta warna dan cetak Surat Keterangan Hasil Buta Warna'],
@@ -124,6 +125,7 @@ function switchView(view) {
   document.getElementById('sidebar').classList.remove('open');
 
   if (view === 'dashboard') loadDashboard();
+  if (view === 'registrasi') loadRegistrasiAwal();
   if (view === 'skhpn') loadSkhpn();
   if (view === 'sehat') loadSehat();
   if (view === 'bw') loadBw();
@@ -1879,6 +1881,93 @@ document.getElementById('form-upload-arsip')?.addEventListener('submit', async (
     toast(err.message);
   }
 });
+
+// ================= REGISTRASI AWAL (localStorage) =================
+const REGISTRASI_AWAL_KEY = 'skhpn_registrasi_awal';
+
+function getRegistrasiAwal() {
+  try {
+    const rows = JSON.parse(localStorage.getItem(REGISTRASI_AWAL_KEY) || '[]');
+    return Array.isArray(rows) ? rows : [];
+  } catch { return []; }
+}
+
+function saveRegistrasiAwal(rows) {
+  localStorage.setItem(REGISTRASI_AWAL_KEY, JSON.stringify(rows));
+}
+
+function loadRegistrasiAwal() {
+  const tgl = document.getElementById('reg-tanggal');
+  if (tgl && !tgl.value) tgl.value = todayISO();
+  renderRegistrasiAwal();
+}
+
+function renderRegistrasiAwal() {
+  const rows = getRegistrasiAwal();
+  const badge = document.getElementById('badge-registrasi');
+  if (badge) badge.textContent = rows.length;
+  const tbody = document.getElementById('registrasi-awal-body');
+  if (!tbody) return;
+  if (!rows.length) {
+    tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:var(--text-muted);padding:18px;">Belum ada registrasi awal.</td></tr>';
+    return;
+  }
+  tbody.innerHTML = rows.map((item) =>
+    '<tr>' +
+    '<td>' + esc(formatDateID(item.tanggal_registrasi)) + '</td>' +
+    '<td><b>' + esc(item.nama) + '</b></td>' +
+    '<td class="mono">' + esc(item.nik) + '</td>' +
+    '<td>' + esc(item.no_hp) + '</td>' +
+    '<td>' + esc(item.kategori_keperluan) + '</td>' +
+    '<td style="white-space:nowrap;">' +
+      '<button type="button" class="btn btn-primary btn-sm" onclick="lanjutRegistrasiAwal(' + item.id + ')">Lanjut ke Input SKHPN</button> ' +
+      '<button type="button" class="btn btn-danger btn-sm" onclick="hapusRegistrasiAwal(' + item.id + ')">Hapus</button>' +
+    '</td></tr>'
+  ).join('');
+}
+
+window.hapusRegistrasiAwal = (id) => {
+  if (!confirm('Hapus registrasi awal ini?')) return;
+  saveRegistrasiAwal(getRegistrasiAwal().filter((item) => item.id !== id));
+  renderRegistrasiAwal();
+  toast('Registrasi awal dihapus');
+};
+
+window.lanjutRegistrasiAwal = async (id) => {
+  const item = getRegistrasiAwal().find((row) => row.id === id);
+  if (!item) return;
+  await openNewSkhpnModal();
+  const form = document.getElementById('form-skhpn');
+  if (!form) return;
+  const setField = (name, value) => { const el = form.elements[name]; if (el) el.value = value || ''; };
+  setField('nama', item.nama);
+  setField('nik', item.nik);
+  setField('no_ponsel', item.no_hp);
+  setField('no_hp', item.no_hp);
+  setField('kategori_pekerjaan', item.kategori_keperluan);
+  setField('keperluan', item.kategori_keperluan);
+  setField('tanggal_registrasi', item.tanggal_registrasi);
+};
+
+document.getElementById('form-registrasi-awal')?.addEventListener('submit', (e) => {
+  e.preventDefault();
+  const rows = getRegistrasiAwal();
+  rows.unshift({
+    id: Date.now(),
+    nama: document.getElementById('reg-nama').value.trim(),
+    nik: document.getElementById('reg-nik').value.trim(),
+    no_hp: document.getElementById('reg-no-hp').value.trim(),
+    kategori_keperluan: document.getElementById('reg-kategori').value,
+    tanggal_registrasi: document.getElementById('reg-tanggal').value || todayISO(),
+  });
+  saveRegistrasiAwal(rows);
+  e.target.reset();
+  document.getElementById('reg-tanggal').value = todayISO();
+  renderRegistrasiAwal();
+  toast('Registrasi awal berhasil disimpan!');
+});
+
+loadRegistrasiAwal();
 
 // ================= INIT =================
 (async function init() {
