@@ -396,7 +396,7 @@ window.deleteSkhpn = async (id) => {
 };
 
 document.getElementById('btn-add-skhpn').addEventListener('click', openNewSkhpnModal);
-document.getElementById('quick-add-skhpn').addEventListener('click', openNewSkhpnModal);
+
 
 // ================= TOMBOL UPDATE =================
 document.getElementById('btn-update').addEventListener('click', async () => {
