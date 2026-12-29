@@ -1938,7 +1938,6 @@ function renderRegistrasiAwal() {
     '<td>' + esc(item.kategori_keperluan) + '</td>' +
     '<td style="white-space:nowrap;">' +
       '<button type="button" class="btn btn-outline btn-sm" onclick="cetakRegistrasiAwal(' + item.id + ')">Cetak</button> ' +
-      '<button type="button" class="btn btn-primary btn-sm" onclick="lanjutRegistrasiAwal(' + item.id + ')">Lanjut ke Input SKHPN</button> ' +
       '<button type="button" class="btn btn-danger btn-sm" onclick="hapusRegistrasiAwal(' + item.id + ')">Hapus</button>' +
     '</td></tr>'
   ).join('');
