@@ -400,7 +400,13 @@ document.getElementById('quick-add-skhpn').addEventListener('click', openNewSkhp
 
 // ================= TOMBOL UPDATE =================
 document.getElementById('btn-update').addEventListener('click', async () => {
-  if (!confirm('Tarik versi terbaru aplikasi dari GitHub?\nData lokal Anda aman, tidak akan dihapus.')) return;
+        let updateAvailable = true;
+      try {
+        const checkRes = await fetch('/api/update/check');
+        if (checkRes.ok) { const check = await checkRes.json(); updateAvailable = check.available !== false; }
+      } catch {}
+      if (!updateAvailable) { toast('Versi sudah Terbaru'); return; }
+      if (!confirm('Versi terbaru tersedia. Update, data lokal aman tidak terhapus.')) return;
   const btn = document.getElementById('btn-update');
   const label = btn.innerHTML;
   btn.disabled = true;
